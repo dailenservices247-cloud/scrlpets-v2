@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { getFeed, type FeedTab } from "@/lib/feed/query";
+import {
+  FEED_PAGE_SIZE,
+  followingFeedBroadened,
+  getFeedPage,
+  type FeedTab,
+} from "@/lib/feed/query";
 import { shouldPromptFirstLitter } from "@/lib/litters/queries";
 
 // The feed is per-viewer and changes on every post; never serve it from the
@@ -23,15 +28,25 @@ export default async function HomePage({
   const user = await getSessionUser(); // null = guest (feed is public per G1-A); seam stays federation-ready
   const params = searchParams ? await searchParams : {};
   const feedTab: FeedTab = params.tab === "following" ? "following" : "for_you";
-  const [items, profile, promptFirstLitter] = await Promise.all([
-    getFeed(feedTab, user?.id),
+  const initialPageSize =
+    process.env.E2E_KEEP_FIXTURES === "1" ? 99 : FEED_PAGE_SIZE;
+
+  const [page, profile, promptFirstLitter, isFollowingBroadened] = await Promise.all([
+    getFeedPage({ tab: feedTab, viewerId: user?.id, pageSize: initialPageSize }),
     user ? getProfileById(user.id) : Promise.resolve(null),
     // Deliberately not tied to the feed being empty: a breeder who has set up
     // but published nothing still needs the nudge on a feed full of other
     // people's posts. The condition is their state, not the feed's.
     user ? shouldPromptFirstLitter(user.id) : Promise.resolve(false),
+    feedTab === "following"
+      ? followingFeedBroadened(user?.id)
+      : Promise.resolve(false),
   ]);
-  const followingEmpty = false;
+
+  const { items, nextCursor, hasMore } = page;
+  const followingEmpty =
+    feedTab === "following" && (isFollowingBroadened || items.length === 0);
+
   return (
     // The header itself is the shell's now; the feed still owns the one row
     // that only makes sense here.
@@ -64,7 +79,15 @@ export default async function HomePage({
           </div>
         </section>
       )}
-      <FeedList items={items} viewerId={user?.id} followingEmpty={followingEmpty} />
+      <FeedList
+        items={items}
+        viewerId={user?.id}
+        followingEmpty={followingEmpty}
+        followingBroadened={feedTab === "following" && isFollowingBroadened}
+        feedTab={feedTab}
+        initialCursor={nextCursor}
+        initialHasMore={hasMore}
+      />
     </AppPage>
   );
 }

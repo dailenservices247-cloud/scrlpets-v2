@@ -3,6 +3,19 @@ import type { FeedItem, FeedItemType } from "./types";
 /** post/reel/long_video are all rows in `posts`; listing/promo are not. */
 export const POST_FAMILY: readonly FeedItemType[] = ["post", "reel", "long_video"];
 
+export const FEED_PAGE_SIZE = 24;
+
+export type FeedCursor = {
+  createdAt: string;
+  id: string;
+};
+
+export type FeedPageResult = {
+  items: FeedItem[];
+  nextCursor: FeedCursor | null;
+  hasMore: boolean;
+};
+
 export type Row = {
   id: string; kind: string; subtype: string | null; author_id: string;
   username: string; display_name: string | null; avatar_url: string | null;
@@ -128,6 +141,48 @@ export function applyDensityCaps(items: FeedItem[]): FeedItem[] {
   return out;
 }
 
+async function resolveFollowingOnly(
+  tab: FeedTab,
+  viewerId?: string | null,
+): Promise<boolean> {
+  if (tab !== "following" || !viewerId) return false;
+  const { countFollowing } = await import("@/lib/social/follows");
+  return (await countFollowing(viewerId)) >= MIN_FOLLOWING_FOR_FILTER;
+}
+
+/**
+ * Pure keyset page shaper: derives `nextCursor` from the chronological tail
+ * BEFORE `for_you` hash sorting or density cap drops, so subsequent pages
+ * never skip or repeat rows.
+ */
+export function sliceAndShapeFeedPage(
+  rows: Row[],
+  tab: FeedTab,
+  pageSize: number,
+  excludeListings: boolean,
+): FeedPageResult {
+  const safePageSize = Number.isFinite(pageSize)
+    ? Math.max(1, Math.min(Math.trunc(pageSize), 100))
+    : FEED_PAGE_SIZE;
+  const hasMore = rows.length > safePageSize;
+  const pageRows = hasMore ? rows.slice(0, safePageSize) : rows;
+  const tail = pageRows[pageRows.length - 1];
+  const nextCursor: FeedCursor | null =
+    hasMore && tail ? { createdAt: tail.created_at, id: tail.id } : null;
+
+  const items = pageRows.map(rowToFeedItem);
+  const socialItems = excludeListings
+    ? items.filter((it) => it.type !== "listing")
+    : items;
+  if (tab === "for_you") socialItems.sort((a, b) => hashId(a.id) - hashId(b.id));
+
+  return {
+    items: applyDensityCaps(socialItems),
+    nextCursor,
+    hasMore,
+  };
+}
+
 export async function getFeed(
   tab: FeedTab,
   viewerId?: string | null,
@@ -141,11 +196,7 @@ export async function getFeed(
   //
   // A COUNT, not a list. Reading `.length` off every followed id is what put
   // 430 UUIDs in a URL.
-  let followingOnly = false;
-  if (tab === "following" && viewerId) {
-    const { countFollowing } = await import("@/lib/social/follows");
-    followingOnly = (await countFollowing(viewerId)) >= MIN_FOLLOWING_FOR_FILTER;
-  }
+  const followingOnly = await resolveFollowingOnly(tab, viewerId);
 
   // Both filters — followed authors and blocked profiles — now happen in SQL.
   // They used to be PostgREST `in` lists, which put every id in the query
@@ -166,6 +217,60 @@ export async function getFeed(
   const socialItems = hideFixtures() ? items.filter((it) => it.type !== "listing") : items;
   if (tab === "for_you") socialItems.sort((a, b) => hashId(a.id) - hashId(b.id));
   return applyDensityCaps(socialItems);
+}
+
+/**
+ * Cursor-paginated feed read backed by `feed_rows_paginated`. Fetches
+ * `pageSize + 1` rows so `hasMore` is exact before density caps drop overflow.
+ */
+export async function getFeedPage({
+  tab,
+  viewerId,
+  cursor = null,
+  pageSize = FEED_PAGE_SIZE,
+}: {
+  tab: FeedTab;
+  viewerId?: string | null;
+  cursor?: FeedCursor | null;
+  pageSize?: number;
+}): Promise<FeedPageResult> {
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+
+  const safePageSize = Number.isFinite(pageSize)
+    ? Math.max(1, Math.min(Math.trunc(pageSize), 99))
+    : FEED_PAGE_SIZE;
+  const followingOnly = await resolveFollowingOnly(tab, viewerId);
+  const excludeListings = hideFixtures();
+
+  const { data, error } = await supabase.rpc("feed_rows_paginated", {
+    following_only: followingOnly,
+    hide_fixtures: excludeListings,
+    cursor_created_at: cursor?.createdAt ?? null,
+    cursor_id: cursor?.id ?? null,
+    page_size: safePageSize + 1,
+  });
+
+  if (error) {
+    const code = (error as { code?: string }).code;
+    const msg = String((error as { message?: string }).message ?? "");
+    const missingRpc =
+      code === "PGRST202" ||
+      code === "42883" ||
+      msg.includes("feed_rows_paginated");
+    if (missingRpc && !cursor) {
+      const items = await getFeed(tab, viewerId);
+      return { items, nextCursor: null, hasMore: false };
+    }
+    throw error;
+  }
+
+  return sliceAndShapeFeedPage(
+    (data ?? []) as Row[],
+    tab,
+    safePageSize,
+    excludeListings,
+  );
 }
 
 export type PostFlags = { pinnedAt: string | null; commentsEnabled: boolean };
