@@ -55,3 +55,7 @@ Before recommending, planning, or implementing a Scrlpets feature:
 - After verification, update the private parity ledger and cross-session handoff.
 
 If the legacy source or private ledger is unavailable, stop before implementation and report the missing audit input.
+
+## Architecture & domain language
+
+Before designing or modifying features, read `docs/GLOSSARY.md` and `docs/adr/` so database tables, server actions, tests, and UI copy stay aligned on one canonical domain language and obey locked architectural constraints (multi-tenancy, held-payment rules, Postgres-only business state, and design tokens).
