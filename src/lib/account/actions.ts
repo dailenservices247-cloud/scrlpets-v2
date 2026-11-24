@@ -1,6 +1,18 @@
 "use server";
 
+import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+
+const ACTIVE_ORDER_STATUSES = [
+  "proposed",
+  "awaiting_payment",
+  "deposit_held",
+  "funds_held",
+  "dispatched",
+  "in_transit",
+  "inspection",
+  "disputed",
+] as const;
 
 export type AccountResult = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -98,9 +110,13 @@ export async function exportMyData(): Promise<
 }
 
 /**
- * R10: account deletion request. Deleting the auth user requires service-role
- * privileges we deliberately do not hold client-side, so this records an
- * auditable request; the admin queue (R6) completes it.
+ * Apple Guideline 5.1.1(v) self-serve account deletion.
+ *
+ * Blocks deletion when active open held-payment or in-transit orders exist as
+ * buyer or seller. When clear, records an audit row, scrubs PII on `profiles`,
+ * deletes the Supabase auth user via service-role (falling back to soft-delete
+ * only when historical closed orders hold ON DELETE RESTRICT references), and
+ * signs out the active session.
  */
 export async function requestAccountDeletion(): Promise<AccountResult> {
   const supabase = await createClient();
@@ -108,11 +124,83 @@ export async function requestAccountDeletion(): Promise<AccountResult> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "auth_required" };
-  const { error } = await supabase
+
+  const { data: openOrders, error: ordersError } = await supabase
+    .from("orders")
+    .select("id")
+    .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
+    .in("status", [...ACTIVE_ORDER_STATUSES])
+    .limit(1);
+  if (ordersError) return { ok: false, error: ordersError.message };
+  if ((openOrders ?? []).length > 0) {
+    return { ok: false, error: "active_orders_exist" };
+  }
+
+  const { error: auditError } = await supabase
     .from("account_deletion_requests")
     .insert({ profile_id: user.id });
-  if (error && !error.message.toLowerCase().includes("duplicate")) {
-    return { ok: false, error: error.message };
+  if (auditError && !auditError.message.toLowerCase().includes("duplicate")) {
+    return { ok: false, error: auditError.message };
   }
+
+  const compactId = user.id.replaceAll("-", "").slice(0, 12) || "user";
+  const anonymizedHandle = `deleted_${compactId}`;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+
+  if (serviceKey && supabaseUrl) {
+    const service = createServiceClient(supabaseUrl, serviceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+
+    const { error: scrubError } = await service
+      .from("profiles")
+      .update({
+        username: anonymizedHandle,
+        display_name: "Deleted Account",
+        avatar_url: null,
+        cover_url: null,
+        bio: null,
+      })
+      .eq("id", user.id);
+    if (scrubError) return { ok: false, error: scrubError.message };
+
+    const { error: deleteError } = await service.auth.admin.deleteUser(user.id);
+    if (deleteError) {
+      const msg = deleteError.message.toLowerCase();
+      const isFkRestrict =
+        msg.includes("foreign key") ||
+        msg.includes("constraint") ||
+        msg.includes("database error deleting user");
+      if (!isFkRestrict) {
+        return { ok: false, error: deleteError.message };
+      }
+
+      const { error: softDeleteError } = await service.auth.admin.deleteUser(user.id, true);
+      if (softDeleteError) {
+        return { ok: false, error: softDeleteError.message };
+      }
+
+      await service
+        .from("account_deletion_requests")
+        .update({ status: "completed", completed_at: new Date().toISOString() })
+        .eq("profile_id", user.id);
+    }
+
+    await supabase.auth.signOut();
+    return { ok: true, message: "account_deleted" };
+  }
+
+  const { error: scrubError } = await supabase
+    .from("profiles")
+    .update({
+      display_name: "Deleted Account",
+      avatar_url: null,
+      cover_url: null,
+      bio: null,
+    })
+    .eq("id", user.id);
+  if (scrubError) return { ok: false, error: scrubError.message };
+
   return { ok: true, message: "deletion_requested" };
 }
