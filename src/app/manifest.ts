@@ -19,8 +19,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#18181b",
-    theme_color: "#18181b",
+    background_color: "#2a2a2d",
+    theme_color: "#2a2a2d",
     categories: ["pets", "lifestyle", "shopping", "social"],
     icons: [
       { src: "/brand/scrlpets-icon-192.png", sizes: "192x192", type: "image/png" },

@@ -2,13 +2,30 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { PREFERENCES_COOKIE } from "../../src/lib/settings/constants";
 import { SELLER_EMAIL } from "./fixtures";
+
+type ThemeMode = "matte" | "dark" | "light";
+
+const THEMES: readonly ThemeMode[] = ["matte", "dark", "light"];
+
+const VIEWPORTS = [
+  { label: "320x568", width: 320, height: 568 },
+  { label: "390x844", width: 390, height: 844 },
+  { label: "768x1024", width: 768, height: 1024 },
+  { label: "1024x768", width: 1024, height: 768 },
+  { label: "1280x800", width: 1280, height: 800 },
+  { label: "1440x900", width: 1440, height: 900 },
+] as const;
 
 type RouteAuditRecord = {
   route: string;
   authMode: "guest" | "signed_in";
+  theme: ThemeMode;
   status: number;
   loadMs: number;
+  viewportOverflowPx: Record<string, number>;
+  maxOverflowPx: number;
   desktopOverflowPx: number | null;
   mobileOverflowPx: number | null;
   fontsOk: boolean;
@@ -24,29 +41,45 @@ type InteractionRecord = {
   detail: string;
 };
 
+const CORE_ROUTES = new Set([
+  "/",
+  "/watch",
+  "/market",
+  "/search",
+  "/menu",
+  "/settings",
+  "/brand-os",
+  "/cart",
+  "/compose",
+  "/groups",
+  "/guides",
+  "/login",
+]);
+
 const GUEST_ROUTES = [
   "/",
-  "/discover",
-  "/market",
-  "/services",
   "/watch",
+  "/market",
+  "/search",
+  "/menu",
+  "/groups",
+  "/guides",
+  "/login",
+  "/services",
   "/u/breeder_jane",
   "/c/max-c1",
   "/design",
 ] as const;
 
 const SIGNED_IN_ROUTES = [
-  "/compose",
-  "/hub",
+  "/settings",
   "/brand-os",
+  "/cart",
+  "/compose",
   "/litters",
   "/messages",
   "/pack",
-  "/settings",
 ] as const;
-
-const DEEP_BRAND_ROUTES = new Set(["/", "/c/max-c1", "/u/breeder_jane", "/compose", "/design"]);
-const A11Y_ROUTES = new Set(["/", "/c/max-c1", "/u/breeder_jane", "/compose"]);
 
 const REMOVED_BLOAT_MARKERS = [
   "Bramble's Gotcha Day",
@@ -64,41 +97,75 @@ const DELETED_CREATURE_TESTIDS = [
   "jev-coming-soon-card",
 ] as const;
 
+async function setThemeCookie(page: Page, theme: ThemeMode) {
+  await page.context().addCookies([
+    {
+      name: PREFERENCES_COOKIE,
+      value: JSON.stringify({
+        units: "imperial",
+        timeFormat: "12h",
+        autoplayMedia: "always",
+        themeMode: theme,
+      }),
+      url: "http://localhost:3000",
+    },
+  ]);
+}
+
 async function auditCurrentSurface(page: Page) {
-  return page.evaluate((markers) => {
-    const bodyStyle = getComputedStyle(document.body);
-    const fontFamily = bodyStyle.fontFamily ?? "";
-    const fontsOk = /inter|geist/i.test(fontFamily) && !/^\s*["']?times/i.test(fontFamily);
+  return page.evaluate(
+    (markers) =>
+      new Promise<{
+        fontsOk: boolean;
+        spineButtonViolations: string[];
+        removedCopyHits: string[];
+        overflowPx: number;
+      }>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            const bodyStyle = getComputedStyle(document.body);
+            const fontFamily = bodyStyle.fontFamily ?? "";
+            const fontsOk =
+              /inter|geist/i.test(fontFamily) && !/^\s*["']?times/i.test(fontFamily);
 
-    // Brand House §7: solid spine #2a6055 (rgb(42, 96, 85)) must not appear on default buttons.
-    const spineButtonViolations: string[] = [];
-    for (const btn of Array.from(document.querySelectorAll("button, [role='button']"))) {
-      const rect = btn.getBoundingClientRect();
-      if (rect.width < 60 || rect.height < 28) continue;
-      if (
-        btn.getAttribute("data-slot") === "button" &&
-        typeof btn.className === "string" &&
-        btn.className.includes("text-secondary-foreground")
-      ) {
-        continue;
-      }
-      const bg = getComputedStyle(btn).backgroundColor;
-      if (bg === "rgb(42, 96, 85)") {
-        spineButtonViolations.push((btn.textContent ?? "").trim().slice(0, 40) || "unlabeled-button");
-      }
-    }
+            // Brand House §7: solid spine #2a6055 (rgb(42, 96, 85)) must not appear on default buttons.
+            const spineButtonViolations: string[] = [];
+            for (const btn of Array.from(document.querySelectorAll("button, [role='button']"))) {
+              const rect = btn.getBoundingClientRect();
+              if (rect.width < 60 || rect.height < 28) continue;
+              if (
+                btn.getAttribute("data-slot") === "button" &&
+                typeof btn.className === "string" &&
+                btn.className.includes("text-secondary-foreground")
+              ) {
+                continue;
+              }
+              const bg = getComputedStyle(btn).backgroundColor;
+              if (bg === "rgb(42, 96, 85)") {
+                spineButtonViolations.push(
+                  (btn.textContent ?? "").trim().slice(0, 40) || "unlabeled-button",
+                );
+              }
+            }
 
-    const bodyText = document.body.innerText ?? "";
-    const removedCopyHits = markers.filter((m) => bodyText.includes(m));
-    const overflowPx = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
+            const bodyText = document.body.innerText ?? "";
+            const removedCopyHits = markers.filter((m) => bodyText.includes(m));
+            const overflowPx = Math.max(
+              0,
+              document.documentElement.scrollWidth - window.innerWidth,
+            );
 
-    return { fontsOk, spineButtonViolations, removedCopyHits, overflowPx };
-  }, [...REMOVED_BLOAT_MARKERS]);
+            resolve({ fontsOk, spineButtonViolations, removedCopyHits, overflowPx });
+          });
+        });
+      }),
+    [...REMOVED_BLOAT_MARKERS],
+  );
 }
 
 async function runA11yScan(
   page: Page,
-  route: string,
+  routeLabel: string,
   findings: string[],
 ): Promise<number> {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
@@ -106,13 +173,17 @@ async function runA11yScan(
     (v) => v.impact === "serious" || v.impact === "critical",
   );
   for (const v of serious) {
-    findings.push(`${route}: a11y ${v.impact} "${v.id}" (${v.nodes.length} nodes) — ${v.help}`);
+    findings.push(
+      `${routeLabel}: a11y ${v.impact} "${v.id}" (${v.nodes.length} nodes) — ${v.help}`,
+    );
   }
   return serious.length;
 }
 
 function writeAuditReports(payload: {
   generatedAt: string;
+  viewports: readonly string[];
+  themes: readonly ThemeMode[];
   routes: RouteAuditRecord[];
   interactions: InteractionRecord[];
   pageErrors: string[];
@@ -128,15 +199,19 @@ function writeAuditReports(payload: {
     "# Autonomous QA & Brand House Audit Report",
     "",
     `Generated: ${payload.generatedAt}`,
+    `Themes: ${payload.themes.join(", ")}`,
+    `Viewports: ${payload.viewports.join(", ")}`,
     "",
-    "## Route Health, Snappiness & Brand House Summary",
+    "## Route Health, 6-Viewport Overflow & 3-Theme WCAG 2.1 AA Summary",
     "",
-    "| Route | Mode | HTTP | Load (ms) | Desktop Overflow (px) | Mobile Overflow (px) | Fonts OK | Spine Viol. | Bloat Hits | Serious A11y |",
-    "|---|---|---:|---:|---:|---:|---|---:|---:|---:|",
-    ...payload.routes.map(
-      (r) =>
-        `| \`${r.route}\` | ${r.authMode} | ${r.status} | ${r.loadMs} | ${r.desktopOverflowPx ?? "-"} | ${r.mobileOverflowPx ?? "-"} | ${r.fontsOk ? "yes" : "NO"} | ${r.spineButtonViolations.length} | ${r.removedCopyHits.length} | ${r.a11ySeriousCount ?? "-"} |`,
-    ),
+    "| Route | Mode | Theme | HTTP | Load (ms) | Max Overflow (px) | 320 / 390 / 768 / 1024 / 1280 / 1440 | Fonts OK | Spine Viol. | Bloat Hits | Serious A11y |",
+    "|---|---|---|---|---:|---:|---|---|---:|---:|---:|",
+    ...payload.routes.map((r) => {
+      const vpSummary = payload.viewports
+        .map((label) => `${r.viewportOverflowPx[label] ?? "-"}`)
+        .join(" / ");
+      return `| \`${r.route}\` | ${r.authMode} | ${r.theme} | ${r.status} | ${r.loadMs} | ${r.maxOverflowPx} | ${vpSummary} | ${r.fontsOk ? "yes" : "NO"} | ${r.spineButtonViolations.length} | ${r.removedCopyHits.length} | ${r.a11ySeriousCount ?? "-"} |`;
+    }),
     "",
     "## Bounded Interactive Control Crawler",
     "",
@@ -157,16 +232,18 @@ function writeAuditReports(payload: {
     `## Findings (${payload.findings.length})`,
     ...(payload.findings.length > 0
       ? payload.findings.map((f) => `- ${f}`)
-      : ["- None — all audited routes, controls, Brand House checks, and a11y gates passed."]),
+      : [
+          "- None — all audited routes, 6 viewports, 3 themes, Brand House checks, and WCAG 2.1 AA gates passed.",
+        ]),
     "",
   ];
   writeFileSync(path.join(outDir, "qa-audit-report.md"), lines.join("\n"));
 }
 
 test.describe("autonomous QA & Brand House audit bot", () => {
-  test.describe.configure({ mode: "serial", timeout: 240_000 });
+  test.describe.configure({ mode: "serial", timeout: 360_000 });
 
-  test("audits guest and signed-in routes, interactive states, Brand House compliance, and a11y", async ({
+  test("audits core & supplemental routes across 6 viewports and 3 Brand House themes", async ({
     page,
   }) => {
     const routes: RouteAuditRecord[] = [];
@@ -197,7 +274,11 @@ test.describe("autonomous QA & Brand House audit bot", () => {
       }
     });
 
-    async function visitAndAudit(route: string, authMode: "guest" | "signed_in") {
+    async function visitAndAudit(
+      route: string,
+      authMode: "guest" | "signed_in",
+      theme: ThemeMode,
+    ) {
       await page.setViewportSize({ width: 1280, height: 800 });
       const start = Date.now();
       const res = await page.goto(route, { waitUntil: "domcontentloaded" });
@@ -205,67 +286,96 @@ test.describe("autonomous QA & Brand House audit bot", () => {
       const status = res?.status() ?? 0;
 
       if (status <= 0 || status >= 400) {
-        findings.push(`${route} (${authMode}): HTTP ${status}`);
+        findings.push(`${route} [${theme}] (${authMode}): HTTP ${status}`);
       }
       if (loadMs >= 15_000) {
-        findings.push(`${route} (${authMode}): slow navigation (${loadMs}ms >= 15000ms)`);
+        findings.push(`${route} [${theme}] (${authMode}): slow navigation (${loadMs}ms >= 15000ms)`);
+      }
+
+      const landedPath = new URL(page.url()).pathname;
+      if (authMode === "signed_in" && landedPath === "/login") {
+        findings.push(`${route} [${theme}] (${authMode}): unexpectedly redirected to /login`);
+      }
+      if (authMode === "guest" && route !== "/login" && landedPath === "/login") {
+        findings.push(`${route} [${theme}] (${authMode}): guest route redirected to /login`);
       }
 
       await page.locator("main, body").first().waitFor({ state: "visible" });
-      const desktop = await auditCurrentSurface(page);
-      if (!desktop.fontsOk) {
-        findings.push(`${route}: body font fell back off Inter/Geist`);
-      }
-      if (desktop.spineButtonViolations.length > 0) {
-        findings.push(
-          `${route}: solid spine button violation(s): ${desktop.spineButtonViolations.join(", ")}`,
-        );
-      }
-      if (desktop.removedCopyHits.length > 0) {
-        findings.push(`${route}: removed bloat copy present: ${desktop.removedCopyHits.join(", ")}`);
-      }
 
-      let desktopOverflowPx: number | null = null;
-      let mobileOverflowPx: number | null = null;
+      const viewportOverflowPx: Record<string, number> = {};
+      let maxOverflowPx = 0;
+      let fontsOk = true;
+      let spineButtonViolations: string[] = [];
+      let removedCopyHits: string[] = [];
       let a11ySeriousCount: number | null = null;
 
-      if (DEEP_BRAND_ROUTES.has(route)) {
-        desktopOverflowPx = desktop.overflowPx;
-        if (desktopOverflowPx > 1) {
-          findings.push(`${route}: horizontal overflow at 1280px (${desktopOverflowPx}px)`);
+      for (const vp of VIEWPORTS) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        const snap = await auditCurrentSurface(page);
+        viewportOverflowPx[vp.label] = snap.overflowPx;
+        if (snap.overflowPx > maxOverflowPx) maxOverflowPx = snap.overflowPx;
+        if (snap.overflowPx > 0) {
+          findings.push(
+            `${route} [${theme}] (${authMode}): horizontal overflow at ${vp.label} (${snap.overflowPx}px)`,
+          );
         }
 
-        if (A11Y_ROUTES.has(route)) {
-          a11ySeriousCount = await runA11yScan(page, route, findings);
+        if (vp.label === "1280x800") {
+          fontsOk = snap.fontsOk;
+          spineButtonViolations = snap.spineButtonViolations;
+          removedCopyHits = snap.removedCopyHits;
+          if (!fontsOk) {
+            findings.push(`${route} [${theme}]: body font fell back off Inter/Geist`);
+          }
+          if (spineButtonViolations.length > 0) {
+            findings.push(
+              `${route} [${theme}]: solid spine button violation(s): ${spineButtonViolations.join(", ")}`,
+            );
+          }
+          if (removedCopyHits.length > 0) {
+            findings.push(
+              `${route} [${theme}]: removed bloat copy present: ${removedCopyHits.join(", ")}`,
+            );
+          }
         }
 
-        await page.setViewportSize({ width: 390, height: 844 });
-        const mobile = await auditCurrentSurface(page);
-        mobileOverflowPx = mobile.overflowPx;
-        if (mobileOverflowPx > 1) {
-          findings.push(`${route}: horizontal overflow at 390px (${mobileOverflowPx}px)`);
+        // Run Axe WCAG 2.1 AA on both mobile (BottomNav) and desktop (SideNav/RightRail)
+        if (CORE_ROUTES.has(route) && (vp.label === "390x844" || vp.label === "1280x800")) {
+          const count = await runA11yScan(page, `${route} [${theme} @ ${vp.label}]`, findings);
+          a11ySeriousCount = (a11ySeriousCount ?? 0) + count;
         }
-        await page.setViewportSize({ width: 1280, height: 800 });
       }
+
+      await page.setViewportSize({ width: 1280, height: 800 });
 
       routes.push({
         route,
         authMode,
+        theme,
         status,
         loadMs,
-        desktopOverflowPx,
-        mobileOverflowPx,
-        fontsOk: desktop.fontsOk,
-        spineButtonViolations: desktop.spineButtonViolations,
-        removedCopyHits: desktop.removedCopyHits,
+        viewportOverflowPx,
+        maxOverflowPx,
+        desktopOverflowPx: viewportOverflowPx["1280x800"] ?? null,
+        mobileOverflowPx: viewportOverflowPx["390x844"] ?? null,
+        fontsOk,
+        spineButtonViolations,
+        removedCopyHits,
         a11ySeriousCount,
       });
     }
 
     try {
-      for (const route of GUEST_ROUTES) {
-        await visitAndAudit(route, "guest");
+      for (const theme of THEMES) {
+        await setThemeCookie(page, theme);
+        for (const route of GUEST_ROUTES) {
+          if (!CORE_ROUTES.has(route) && theme !== "matte") continue;
+          await visitAndAudit(route, "guest", theme);
+        }
       }
+
+      await setThemeCookie(page, "matte");
+      await page.setViewportSize({ width: 1280, height: 800 });
 
       // Bounded interaction crawl: /u/breeder_jane profile tabs.
       await page.goto("/u/breeder_jane", { waitUntil: "domcontentloaded" });
@@ -323,9 +433,16 @@ test.describe("autonomous QA & Brand House audit bot", () => {
       await page.getByTestId("auth-submit").click();
       await expect(page).toHaveURL("http://localhost:3000/", { timeout: 20_000 });
 
-      for (const route of SIGNED_IN_ROUTES) {
-        await visitAndAudit(route, "signed_in");
+      for (const theme of THEMES) {
+        await setThemeCookie(page, theme);
+        for (const route of SIGNED_IN_ROUTES) {
+          if (!CORE_ROUTES.has(route) && theme !== "matte") continue;
+          await visitAndAudit(route, "signed_in", theme);
+        }
       }
+
+      await setThemeCookie(page, "matte");
+      await page.setViewportSize({ width: 1280, height: 800 });
 
       // Bounded interaction crawl: /compose mode switching.
       await page.goto("/compose", { waitUntil: "domcontentloaded" });
@@ -342,6 +459,8 @@ test.describe("autonomous QA & Brand House audit bot", () => {
     } finally {
       writeAuditReports({
         generatedAt: new Date().toISOString(),
+        viewports: VIEWPORTS.map((v) => v.label),
+        themes: THEMES,
         routes,
         interactions,
         pageErrors,

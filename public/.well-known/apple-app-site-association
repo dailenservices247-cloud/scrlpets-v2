@@ -1,0 +1,20 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["REPLACE_APPLE_TEAM_ID.com.scrlpets.app"],
+        "components": [
+          { "/": "/listing/*" },
+          { "/": "/c/*" },
+          { "/": "/b/*" },
+          { "/": "/watch/*" },
+          { "/": "/orders/*" },
+          { "/": "/messages/*" }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["REPLACE_APPLE_TEAM_ID.com.scrlpets.app"]
+  }
+}

@@ -20,15 +20,17 @@ function runStep(label, command, args, { allowFail = false } = {}) {
   return code;
 }
 
-runStep("Brand House static token & button guards (Vitest)", "npx", [
+runStep("Brand House, Mobile Readiness & Storage Ratchet Guards (Vitest)", "npx", [
   "vitest",
   "run",
   "tests/unit/brand-house-buttons.test.ts",
   "tests/unit/type-scale.test.ts",
+  "tests/unit/mobile-readiness.test.ts",
+  "tests/unit/no-localstorage-business-state.test.ts",
 ]);
 
 const crawlCode = runStep(
-  "Autonomous QA & Brand House crawler (Playwright)",
+  "Autonomous 6-Viewport + 3-Theme QA & Brand House Crawler (Playwright)",
   "npx",
   ["playwright", "test", "tests/e2e/autonomous-qa-audit.spec.ts"],
   { allowFail: true },
@@ -44,19 +46,25 @@ if (!existsSync(jsonPath)) {
 
 const report = JSON.parse(readFileSync(jsonPath, "utf8"));
 console.log("\n==> Autonomous QA & Brand House Audit Summary");
-console.log(`Routes audited: ${report.routes.length}`);
+console.log(`Viewports audited:  ${(report.viewports ?? []).join(", ") || "legacy"}`);
+console.log(`Themes audited:     ${(report.themes ?? []).join(", ") || "dark"}`);
+console.log(`Route-theme checks: ${report.routes.length}`);
 console.log(`Interactive checks: ${report.interactions.length}`);
-console.log(`Page errors: ${report.pageErrors.length}`);
-console.log(`First-party/Supabase 5xx: ${report.failed5xx.length}`);
-console.log(`Third-party warnings: ${(report.thirdPartyWarnings ?? []).length}`);
-console.log(`Findings: ${(report.findings ?? []).length}`);
+console.log(`Page errors:        ${report.pageErrors.length}`);
+console.log(`First-party 5xx:    ${report.failed5xx.length}`);
+console.log(`3rd-party warnings: ${(report.thirdPartyWarnings ?? []).length}`);
+console.log(`Findings:           ${(report.findings ?? []).length}`);
 
 for (const r of report.routes) {
+  const themeLabel = (r.theme ?? "matte").padEnd(5);
+  const maxOv = r.maxOverflowPx ?? r.desktopOverflowPx ?? "-";
   const overflow =
-    r.desktopOverflowPx === null ? "-" : `${r.desktopOverflowPx}px/${r.mobileOverflowPx}px`;
+    typeof maxOv === "number"
+      ? `max=${maxOv}px (${r.desktopOverflowPx ?? "-"}d/${r.mobileOverflowPx ?? "-"}m)`
+      : "-";
   const a11y = r.a11ySeriousCount === null ? "-" : String(r.a11ySeriousCount);
   console.log(
-    `  ${r.route.padEnd(18)} | ${r.authMode.padEnd(9)} | ${r.status} | ${String(r.loadMs).padStart(5)}ms | overflow=${overflow.padEnd(9)} | a11y=${a11y}`,
+    `  ${r.route.padEnd(18)} | ${themeLabel} | ${r.authMode.padEnd(9)} | ${r.status} | ${String(r.loadMs).padStart(5)}ms | ${overflow.padEnd(18)} | a11y=${a11y}`,
   );
 }
 
