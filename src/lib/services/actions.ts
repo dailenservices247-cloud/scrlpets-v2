@@ -160,7 +160,7 @@ export async function setServiceActive(
 }
 
 export type ServiceInquiryResult =
-  | { ok: true; conversationId: string }
+  | { ok: true; conversationId: string; bookingId?: string }
   | { ok: false; error: string };
 
 /**
@@ -198,14 +198,9 @@ export async function startServiceInquiry(serviceId: string): Promise<ServiceInq
     category ? ` (${category})` : ""
   }${price}.`;
 
-  // ponytail: always (re)sends the opening line on every click. The spec only
-  // requires conversation-level idempotency (no duplicate conversation), and
-  // there's no service_inquiries snapshot table to dedupe against without a
-  // migration, so a second click resends rather than silently no-op-ing.
   const sent = await sendMessage(conversation.id, body);
   if (!sent.ok) return { ok: false, error: sent.error };
 
-  // Transactional email notification to provider (silent if not configured)
   void sendNotificationToUser(service.owner_id, {
     subject: `New inquiry for ${service.name}`,
     headline: `Inquiry received for ${service.name}`,
@@ -227,6 +222,7 @@ export type BookingRequestInput = {
   preferredTimeWindow?: string | null;
   creatureName?: string | null;
   clientNotes?: string | null;
+  intakeMetadata?: Record<string, unknown> | null;
 };
 
 export async function requestServiceBooking(
@@ -237,36 +233,88 @@ export async function requestServiceBooking(
   if (!ctx) return { ok: false, error: "auth_required" };
   const { supabase, user } = ctx;
 
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.preferredDate)) {
+    return { ok: false, error: "invalid_date" };
+  }
+
   const { data: service, error: serviceError } = await supabase
     .from("services")
-    .select("id,name,category,price_cents,currency,owner_id,deposit_required,deposit_amount_cents,brands(name)")
+    .select(
+      "id,name,category,price_cents,currency,owner_id,booking_enabled,deposit_required,deposit_amount_cents,service_tier_rates,brands(name)",
+    )
     .eq("id", serviceId)
     .eq("active", true)
     .maybeSingle();
 
   if (serviceError) return { ok: false, error: serviceError.message };
   if (!service) return { ok: false, error: "service_unavailable" };
+  if (service.booking_enabled === false) return { ok: false, error: "bookings_disabled" };
   if (service.owner_id === user.id) return { ok: false, error: "self_booking" };
 
   const conversation = await startConversation(service.owner_id);
   if ("error" in conversation) return { ok: false, error: conversation.error };
 
+  const tierRates = Array.isArray(service.service_tier_rates)
+    ? (service.service_tier_rates as { name?: string; priceCents?: number }[])
+    : [];
+  const matchedTier = input.tierName
+    ? tierRates.find((tr) => tr.name === input.tierName)
+    : undefined;
+
+  const selectedPrice =
+    typeof matchedTier?.priceCents === "number"
+      ? matchedTier.priceCents
+      : (input.tierPriceCents ?? service.price_cents ?? null);
+
+  const depositCents =
+    service.deposit_required && service.deposit_amount_cents && service.deposit_amount_cents > 0
+      ? service.deposit_amount_cents
+      : 0;
+
+  const cleanCreatureName = input.creatureName?.trim() || null;
+  const cleanNotes = input.clientNotes?.trim() || null;
+
+  const { data: bookingRow, error: bookingError } = await supabase
+    .from("service_bookings")
+    .insert({
+      service_id: service.id,
+      provider_id: service.owner_id,
+      buyer_id: user.id,
+      conversation_id: conversation.id,
+      tier_name: input.tierName?.trim() || null,
+      quoted_price_cents: selectedPrice,
+      deposit_cents: depositCents,
+      scheduled_date: input.preferredDate,
+      time_window: input.preferredTimeWindow?.trim() || null,
+      creature_name: cleanCreatureName,
+      intake_metadata: {
+        ...(input.intakeMetadata ?? {}),
+        ...(cleanNotes ? { client_notes: cleanNotes } : {}),
+      },
+      status: "requested",
+    })
+    .select("id")
+    .single();
+
+  if (bookingError || !bookingRow) {
+    return { ok: false, error: bookingError?.message ?? "booking_create_failed" };
+  }
+
   const providerName = (service.brands as unknown as { name: string } | null)?.name ?? "Provider";
-  const selectedPrice = input.tierPriceCents ?? service.price_cents;
   const priceDisplay =
     selectedPrice && selectedPrice > 0 ? formatPrice(selectedPrice, service.currency) : "Custom quote";
   const depositDisplay =
-    service.deposit_required && service.deposit_amount_cents && service.deposit_amount_cents > 0
-      ? `• Deposit Required: ${formatPrice(service.deposit_amount_cents, service.currency)}`
+    depositCents > 0
+      ? `• Deposit Required: ${formatPrice(depositCents, service.currency)}`
       : null;
 
   const lines = [
     `📅 BOOKING REQUEST — ${service.name}`,
     input.tierName ? `• Package: ${input.tierName} (${priceDisplay})` : `• Rate: ${priceDisplay}`,
     `• Preferred Date: ${input.preferredDate}${input.preferredTimeWindow ? ` (${input.preferredTimeWindow})` : ""}`,
-    input.creatureName ? `• Animal / Subject: ${input.creatureName}` : null,
+    cleanCreatureName ? `• Animal / Subject: ${cleanCreatureName}` : null,
     depositDisplay,
-    input.clientNotes ? `• Notes: "${input.clientNotes.trim()}"` : null,
+    cleanNotes ? `• Notes: "${cleanNotes}"` : null,
     `\nHi ${providerName}, I would like to book this service. Please confirm availability and send a quote or deposit request.`,
   ]
     .filter(Boolean)
@@ -275,19 +323,21 @@ export async function requestServiceBooking(
   const sent = await sendMessage(conversation.id, lines);
   if (!sent.ok) return { ok: false, error: sent.error };
 
-  // Transactional email notification to provider (silent if not configured)
   void sendNotificationToUser(service.owner_id, {
     subject: `New booking request: ${service.name}`,
     headline: `Booking request received for ${service.name}`,
     bodyLines: [
       `A prospective client requested an appointment for "${service.name}".`,
       `Requested Date: ${input.preferredDate}${input.preferredTimeWindow ? ` (${input.preferredTimeWindow})` : ""}`,
-      input.creatureName ? `Animal: ${input.creatureName}` : "",
-      input.clientNotes ? `Notes: "${input.clientNotes.trim()}"` : "",
+      cleanCreatureName ? `Animal: ${cleanCreatureName}` : "",
+      cleanNotes ? `Notes: "${cleanNotes}"` : "",
     ].filter(Boolean),
     ctaUrl: `https://scrlpets.com/messages/${conversation.id}`,
     ctaText: "Review Booking Request",
   }).catch(() => undefined);
 
-  return { ok: true, conversationId: conversation.id };
+  revalidatePath("/calendar");
+  revalidatePath("/brand-os");
+
+  return { ok: true, conversationId: conversation.id, bookingId: bookingRow.id };
 }

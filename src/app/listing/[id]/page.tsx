@@ -4,6 +4,7 @@ import { FeedDestinationShell } from "@/components/feed/FeedDestinationShell";
 import { ListingInquiryPanel } from "@/components/marketplace/ListingInquiryPanel";
 import { ApplyPanel } from "@/components/marketplace/ApplyPanel";
 import { ProductDetails } from "@/components/marketplace/ProductDetails";
+import { AddToCartButton } from "@/components/cart/AddToCartButton";
 import { PhotoGallery } from "@/components/listing/PhotoGallery";
 import { PetDetailsPanel } from "@/components/listing/PetDetailsPanel";
 import { ListingVerificationPanel } from "@/components/listing/ListingVerificationPanel";
@@ -17,6 +18,7 @@ import { getFeedItemById } from "@/lib/feed/query";
 import { getSessionUser } from "@/lib/auth/session";
 import { getBrandRole } from "@/lib/brands/queries";
 import { getListingMarketplaceDetail } from "@/lib/marketplace/queries";
+import { getListingVariants, getMyCart } from "@/lib/cart/queries";
 import {
   getListingAnimalDetails,
   getListingPhotos,
@@ -26,9 +28,9 @@ import { getAttestedCreatureIds } from "@/lib/verification/queries";
 import { RecommendButton } from "@/components/marketplace/RecommendButton";
 import { getMyCreatures } from "@/lib/compose/actions";
 import { getBrandsByOwner } from "@/lib/brands/queries";
+import { loginHrefFor } from "@/lib/auth/redirect";
 
 export const dynamic = "force-dynamic";
-
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -63,7 +65,17 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
   const creatureId = item.creature?.id ?? null;
   // V2-03: adoption depth lives on THIS page, not a parallel /adopt/[id] —
   // one listing, one detail surface. Returns null for a sale listing.
-  const [photos, animalDetails, sellerVerified, animalAttested, adoption, userBrands, userCreatures] = await Promise.all([
+  const [
+    photos,
+    animalDetails,
+    sellerVerified,
+    animalAttested,
+    adoption,
+    userBrands,
+    userCreatures,
+    variants,
+    cart,
+  ] = await Promise.all([
     getListingPhotos(marketplace.id),
     creatureId ? getListingAnimalDetails(creatureId) : Promise.resolve(null),
     isSellerIdentityVerified(marketplace.sellerId),
@@ -73,19 +85,33 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
     getAdoptionDetail(marketplace.id),
     user ? getBrandsByOwner(user.id) : Promise.resolve([]),
     user ? getMyCreatures() : Promise.resolve([]),
+    !creatureId ? getListingVariants(marketplace.id) : Promise.resolve([]),
+    !creatureId && user ? getMyCart() : Promise.resolve(null),
   ]);
   const viewerIsSeller = user?.id === marketplace.sellerId;
 
   return (
     <AppPage>
       <FeedDestinationShell item={item} viewerId={user?.id}>
-        {/* FeedDestinationShell already renders the cover, so the gallery only
-            appears when it has extra photos to add — otherwise the same image
-            rendered twice, stacked. */}
         {photos.length > 0 && <PhotoGallery photos={photos} fallbackUrl={null} />}
         <div className="flex items-center justify-between gap-2 px-1">
           <ProductDetails listing={marketplace} />
         </div>
+        {!creatureId && (
+          <div className="px-1">
+            <AddToCartButton
+              listingId={marketplace.id}
+              priceCents={marketplace.priceCents}
+              currency={marketplace.currency}
+              stockQuantity={marketplace.stockQuantity}
+              variants={variants}
+              signedIn={Boolean(user)}
+              viewerIsSeller={viewerIsSeller}
+              loginHref={loginHrefFor(`/listing/${marketplace.id}`)}
+              initialCart={cart}
+            />
+          </div>
+        )}
         {user && !creatureId && (
           <div className="px-1">
             <RecommendButton
@@ -108,8 +134,6 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
           hasAnimal={Boolean(creatureId)}
           animalAttested={animalAttested}
         />
-        {/* Animals only: a guarantee on a product listing is noise, and the
-            §4 remedies it names only exist for a live animal. */}
         {creatureId && <ListingGuaranteePanel listingId={marketplace.id} />}
         <ListingInquiryPanel
           listingId={marketplace.id}
@@ -119,8 +143,6 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
           viewerIsOperator={viewerIsOperator}
         />
         {adoption ? (
-          // The screening form IS the adoption application — showing ApplyPanel
-          // as well would give one listing two competing ways to apply.
           <AdoptionApplicationForm
             sellerId={marketplace.sellerId}
             listingId={marketplace.id}

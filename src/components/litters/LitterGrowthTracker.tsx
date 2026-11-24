@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
@@ -18,8 +19,12 @@ import {
   calculateBenchmarkCurve,
   gramsToOunces,
   type PuppyGrowthProfile,
-  type PuppyWeightRecord,
 } from "@/lib/litters/growth";
+import {
+  createLitterOffspring,
+  deleteLitterWeightRecord,
+  upsertLitterWeightRecord,
+} from "@/lib/litters/growth-actions";
 
 const PRESET_COLLAR_COLORS = [
   { name: "Blue", hex: "#3b82f6" },
@@ -32,68 +37,189 @@ const PRESET_COLLAR_COLORS = [
   { name: "Silver", hex: "#94a3b8" },
 ];
 
+function AddOffspringModal({
+  open,
+  onClose,
+  name,
+  onNameChange,
+  color,
+  onColorChange,
+  gender,
+  onGenderChange,
+  birthWeight,
+  onBirthWeightChange,
+  onSubmit,
+  pending,
+}: {
+  open: boolean;
+  onClose: () => void;
+  name: string;
+  onNameChange: (val: string) => void;
+  color: string;
+  onColorChange: (val: string) => void;
+  gender: "male" | "female";
+  onGenderChange: (val: "male" | "female") => void;
+  birthWeight: number;
+  onBirthWeightChange: (val: number) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  pending: boolean;
+}) {
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-sm rounded-2xl border border-border bg-card p-4 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h4 className="text-base font-semibold">Add Offspring</h4>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Register an offspring profile in your litter growth log
+        </p>
+
+        <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">
+          <div>
+            <label className="text-xs font-medium text-foreground">Name / Collar Label</label>
+            <input
+              type="text"
+              maxLength={60}
+              placeholder="e.g. Collar Green"
+              value={name}
+              onChange={(e) => onNameChange(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-input bg-background p-2 text-sm"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-foreground">Collar Color</label>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {PRESET_COLLAR_COLORS.map((c) => (
+                <button
+                  key={c.hex}
+                  type="button"
+                  onClick={() => onColorChange(c.hex)}
+                  className={`size-6 rounded-full border-2 transition ${
+                    color === c.hex ? "scale-110 border-foreground shadow" : "border-transparent"
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                  title={c.name}
+                  aria-label={`Select collar color ${c.name}`}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-xs font-medium text-foreground">Gender</label>
+              <select
+                value={gender}
+                onChange={(e) => onGenderChange(e.target.value as "male" | "female")}
+                className="mt-1 w-full rounded-xl border border-input bg-background p-2 text-sm"
+              >
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-foreground">Birth Weight (g)</label>
+              <input
+                type="number"
+                min={10}
+                max={150000}
+                value={birthWeight}
+                onChange={(e) => onBirthWeightChange(Number(e.target.value))}
+                className="mt-1 w-full rounded-xl border border-input bg-background p-2 text-sm"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="mt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-input px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={pending || !name.trim()}
+              className="rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            >
+              {pending ? "Saving..." : "Add to Litter"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export function LitterGrowthTracker({
   litterId,
   initialPuppies = [],
   isBreeder = false,
 }: {
-  litterId?: string;
+  litterId: string;
   initialPuppies?: PuppyGrowthProfile[];
   isBreeder?: boolean;
 }) {
-  const storageKey = `scrlpets_litter_weights_${litterId || "default"}`;
+  const router = useRouter();
   const [puppies, setPuppies] = useState<PuppyGrowthProfile[]>(initialPuppies);
-  const [hydrated, setHydrated] = useState(false);
   const [selectedPuppyId, setSelectedPuppyId] = useState<string>(
-    puppies[0]?.id || "pup-1",
+    initialPuppies[0]?.id ?? "",
   );
   const [unit, setUnit] = useState<"g" | "oz">("g");
   const [showLogModal, setShowLogModal] = useState(false);
   const [showAddPupModal, setShowAddPupModal] = useState(false);
   const [showHistoryTable, setShowHistoryTable] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   // New weigh-in state
-  const [newDay, setNewDay] = useState(15);
-  const [newWeight, setNewWeight] = useState(1350);
+  const [newDay, setNewDay] = useState(1);
+  const [newWeightInput, setNewWeightInput] = useState(500);
 
-  // New puppy state
+  // New offspring state
   const [newPupName, setNewPupName] = useState("");
   const [newPupColor, setNewPupColor] = useState(PRESET_COLLAR_COLORS[3].hex);
   const [newPupGender, setNewPupGender] = useState<"male" | "female">("male");
   const [newPupBirthWeight, setNewPupBirthWeight] = useState(480);
 
-  // Load from localStorage on client mount
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setTimeout(() => {
-            setPuppies(parsed);
-            setSelectedPuppyId(parsed[0].id);
-          }, 0);
-        }
-      }
-    } catch {
-      // Ignore parse error
-    } finally {
-      setTimeout(() => setHydrated(true), 0);
-    }
-  }, [storageKey]);
+  const handleCreatePuppy = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPupName.trim()) return;
+    setActionError(null);
 
-  // Persist to localStorage on change
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(puppies));
-    } catch {
-      // Storage quota or private mode
-    }
-  }, [puppies, storageKey, hydrated]);
+    startTransition(async () => {
+      const res = await createLitterOffspring({
+        litterId,
+        name: newPupName.trim(),
+        collarColor: newPupColor,
+        gender: newPupGender,
+        birthWeightGrams: newPupBirthWeight,
+      });
+      if (!res.ok) {
+        setActionError("Could not save offspring profile. Please try again.");
+        return;
+      }
+      setPuppies((prev) => [...prev, res.offspring]);
+      setSelectedPuppyId(res.offspring.id);
+      setNewPupName("");
+      setShowAddPupModal(false);
+      router.refresh();
+    });
+  };
 
   const selectedPuppy =
-    puppies.find((p) => p.id === selectedPuppyId) || puppies[0];
+    puppies.find((p) => p.id === selectedPuppyId) ?? puppies[0];
+
   if (!selectedPuppy) {
     if (!isBreeder) return null;
     return (
@@ -103,9 +229,11 @@ export function LitterGrowthTracker({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-foreground">Litter Weight &amp; Growth Log</h3>
+            <h3 className="text-sm font-semibold text-foreground">
+              Litter Weight &amp; Growth Log
+            </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Add offspring profiles to track weigh-ins on this device.
+              Add offspring profiles to track synced daily weigh-ins and growth velocity.
             </p>
           </div>
           <button
@@ -119,97 +247,26 @@ export function LitterGrowthTracker({
           </button>
         </div>
 
-        {showAddPupModal && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-            onClick={() => setShowAddPupModal(false)}
-          >
-            <div
-              className="w-full max-w-sm rounded-2xl border border-border bg-card p-4 shadow-xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h4 className="text-base font-semibold">Add Offspring</h4>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Add a young animal to log weigh-ins
-              </p>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!newPupName.trim()) return;
-                  const newId = `pup-${Date.now()}`;
-                  const created: PuppyGrowthProfile = {
-                    id: newId,
-                    name: newPupName.trim(),
-                    collarColor: newPupColor,
-                    birthWeightGrams: newPupBirthWeight,
-                    gender: newPupGender,
-                    records: [{ day: 0, weightGrams: newPupBirthWeight, recordedAt: new Date().toISOString() }],
-                  };
-                  setPuppies([created]);
-                  setSelectedPuppyId(newId);
-                  setNewPupName("");
-                  setShowAddPupModal(false);
-                }}
-                className="mt-4 flex flex-col gap-3"
-              >
-                <div>
-                  <label className="text-xs font-medium text-foreground">Name / Collar Label</label>
-                  <input
-                    type="text"
-                    maxLength={50}
-                    placeholder="e.g. Collar Green"
-                    value={newPupName}
-                    onChange={(e) => setNewPupName(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-input bg-background p-2 text-sm"
-                    required
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-xs font-medium text-foreground">Gender</label>
-                    <select
-                      value={newPupGender}
-                      onChange={(e) => setNewPupGender(e.target.value as "male" | "female")}
-                      className="mt-1 w-full rounded-xl border border-input bg-background p-2 text-sm"
-                    >
-                      <option value="male">Male</option>
-                      <option value="female">Female</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium text-foreground">Birth Weight (g)</label>
-                    <input
-                      type="number"
-                      min={50}
-                      max={5000}
-                      value={newPupBirthWeight}
-                      onChange={(e) => setNewPupBirthWeight(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-input bg-background p-2 text-sm"
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="mt-2 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddPupModal(false)}
-                    className="rounded-xl border border-input px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={!newPupName.trim()}
-                    className="rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
-                  >
-                    Add to Litter
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
+        {actionError && (
+          <p className="mt-2 text-xs text-destructive" role="alert">
+            {actionError}
+          </p>
         )}
+
+        <AddOffspringModal
+          open={showAddPupModal}
+          onClose={() => setShowAddPupModal(false)}
+          name={newPupName}
+          onNameChange={setNewPupName}
+          color={newPupColor}
+          onColorChange={setNewPupColor}
+          gender={newPupGender}
+          onGenderChange={setNewPupGender}
+          birthWeight={newPupBirthWeight}
+          onBirthWeightChange={setNewPupBirthWeight}
+          onSubmit={handleCreatePuppy}
+          pending={isPending}
+        />
       </div>
     );
   }
@@ -244,15 +301,16 @@ export function LitterGrowthTracker({
     300,
     ...puppies.map((p) => p.birthWeightGrams),
   );
+  const weightSpan = Math.max(1, maxWeight - minWeight);
 
-  const getX = (day: number) => padding.left + (day / maxDay) * chartWidth;
+  const getX = (day: number) => padding.left + (day / Math.max(1, maxDay)) * chartWidth;
   const getY = (weight: number) =>
     padding.top +
     chartHeight -
-    ((weight - minWeight) / (maxWeight - minWeight)) * chartHeight;
+    ((weight - minWeight) / weightSpan) * chartHeight;
 
-  // Build SVG path
   const makePath = (points: { day: number; weightGrams: number }[]) => {
+    if (points.length === 0) return "";
     return points
       .map((pt, i) => `${i === 0 ? "M" : "L"} ${getX(pt.day)} ${getY(pt.weightGrams)}`)
       .join(" ");
@@ -260,46 +318,63 @@ export function LitterGrowthTracker({
 
   const handleAddWeight = (e: React.FormEvent) => {
     e.preventDefault();
-    const updatedPuppies = puppies.map((p) => {
-      if (p.id !== selectedPuppyId) return p;
-      const filtered = p.records.filter((r) => r.day !== newDay);
-      const newRecords: PuppyWeightRecord[] = [
-        ...filtered,
-        { day: newDay, weightGrams: newWeight, recordedAt: new Date().toISOString() },
-      ].sort((a, b) => a.day - b.day);
-      return { ...p, records: newRecords };
+    setActionError(null);
+    const weightGrams =
+      unit === "g"
+        ? Math.round(newWeightInput)
+        : Math.round(newWeightInput / 0.035274);
+
+    startTransition(async () => {
+      const res = await upsertLitterWeightRecord({
+        litterId,
+        offspringId: selectedPuppy.id,
+        day: newDay,
+        weightGrams,
+      });
+      if (!res.ok) {
+        setActionError("Could not save weigh-in. Please verify the values and try again.");
+        return;
+      }
+
+      setPuppies((prev) =>
+        prev.map((p) => {
+          if (p.id !== selectedPuppy.id) return p;
+          const filtered = p.records.filter((r) => r.day !== res.record.day);
+          return {
+            ...p,
+            records: [...filtered, res.record].sort((a, b) => a.day - b.day),
+          };
+        }),
+      );
+      setShowLogModal(false);
+      router.refresh();
     });
-    setPuppies(updatedPuppies);
-    setShowLogModal(false);
   };
 
   const handleDeleteRecord = (dayToDelete: number) => {
-    const updated = puppies.map((p) => {
-      if (p.id !== selectedPuppyId) return p;
-      return {
-        ...p,
-        records: p.records.filter((r) => r.day !== dayToDelete),
-      };
-    });
-    setPuppies(updated);
-  };
+    setActionError(null);
+    startTransition(async () => {
+      const res = await deleteLitterWeightRecord({
+        litterId,
+        offspringId: selectedPuppy.id,
+        day: dayToDelete,
+      });
+      if (!res.ok) {
+        setActionError("Could not delete weight entry.");
+        return;
+      }
 
-  const handleCreatePuppy = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newPupName.trim()) return;
-    const newId = `pup-${Date.now()}`;
-    const created: PuppyGrowthProfile = {
-      id: newId,
-      name: newPupName.trim(),
-      collarColor: newPupColor,
-      birthWeightGrams: newPupBirthWeight,
-      gender: newPupGender,
-      records: [{ day: 0, weightGrams: newPupBirthWeight, recordedAt: new Date().toISOString() }],
-    };
-    setPuppies((prev) => [...prev, created]);
-    setSelectedPuppyId(newId);
-    setNewPupName("");
-    setShowAddPupModal(false);
+      setPuppies((prev) =>
+        prev.map((p) => {
+          if (p.id !== selectedPuppy.id) return p;
+          return {
+            ...p,
+            records: p.records.filter((r) => r.day !== dayToDelete),
+          };
+        }),
+      );
+      router.refresh();
+    });
   };
 
   const displayWeight = (grams: number) => {
@@ -307,19 +382,31 @@ export function LitterGrowthTracker({
   };
 
   const exportCSV = () => {
-    const headers = ["Puppy ID", "Puppy Name", "Gender", "Birth Weight (g)", "Day", "Weight (g)", "Weight (oz)"];
+    const headers = [
+      "Offspring ID",
+      "Name",
+      "Gender",
+      "Birth Weight (g)",
+      "Day",
+      "Weight (g)",
+      "Weight (oz)",
+      "Recorded At",
+    ];
     const rows: string[] = [headers.join(",")];
     for (const pup of puppies) {
       for (const rec of pup.records) {
-        rows.push([
-          pup.id,
-          `"${pup.name}"`,
-          pup.gender,
-          pup.birthWeightGrams,
-          rec.day,
-          rec.weightGrams,
-          gramsToOunces(rec.weightGrams).toFixed(1),
-        ].join(","));
+        rows.push(
+          [
+            pup.id,
+            `"${pup.name.replaceAll('"', '""')}"`,
+            pup.gender,
+            pup.birthWeightGrams,
+            rec.day,
+            rec.weightGrams,
+            gramsToOunces(rec.weightGrams).toFixed(1),
+            rec.recordedAt ?? "",
+          ].join(","),
+        );
       }
     }
     const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
@@ -330,7 +417,13 @@ export function LitterGrowthTracker({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
+
+  const puppyMaxDay = selectedPuppy.records.reduce(
+    (highest, r) => Math.max(highest, r.day),
+    0,
+  );
 
   return (
     <div
@@ -342,16 +435,15 @@ export function LitterGrowthTracker({
           <div className="flex items-center gap-2">
             <Scale className="size-4 text-brand-link" />
             <h3 className="text-base font-semibold tracking-tight">
-              Litter Growth & Daily Velocity
+              Litter Growth &amp; Daily Velocity
             </h3>
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Whelping health surveillance & standard developmental trajectory
+            Synced whelping health surveillance &amp; developmental trajectory
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Unit Toggle */}
           <div className="inline-flex rounded-lg border border-input p-0.5 text-micro font-medium">
             <button
               type="button"
@@ -377,7 +469,6 @@ export function LitterGrowthTracker({
             </button>
           </div>
 
-          {/* Export CSV */}
           <button
             type="button"
             onClick={exportCSV}
@@ -398,13 +489,18 @@ export function LitterGrowthTracker({
                 data-testid="add-puppy-btn"
               >
                 <Plus className="size-3.5" />
-                <span>Add Puppy</span>
+                <span>Add Offspring</span>
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setNewDay(maxDay + 1);
-                  setNewWeight(summary.currentWeightGrams + Math.round(summary.averageDailyGainGrams || 50));
+                  const suggestedGrams =
+                    summary.currentWeightGrams +
+                    Math.max(10, Math.round(summary.averageDailyGainGrams || 40));
+                  setNewDay(puppyMaxDay + 1);
+                  setNewWeightInput(
+                    unit === "g" ? suggestedGrams : gramsToOunces(suggestedGrams),
+                  );
                   setShowLogModal(true);
                 }}
                 className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
@@ -418,10 +514,16 @@ export function LitterGrowthTracker({
         </div>
       </div>
 
-      {/* Puppy Selection Pills */}
+      {actionError && (
+        <p className="mt-2 text-xs text-destructive" role="alert">
+          {actionError}
+        </p>
+      )}
+
+      {/* Offspring Selection Pills */}
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
         {puppies.map((p) => {
-          const isSelected = p.id === selectedPuppyId;
+          const isSelected = p.id === selectedPuppy.id;
           return (
             <button
               key={p.id}
@@ -472,7 +574,7 @@ export function LitterGrowthTracker({
 
         <div className="rounded-xl border border-border/50 bg-card/50 p-2.5">
           <p className="text-micro font-medium uppercase tracking-wider text-muted-foreground">
-            Last 24h Change
+            Last Change
           </p>
           <p
             className={`mt-1 text-sm font-bold ${
@@ -480,7 +582,7 @@ export function LitterGrowthTracker({
             }`}
           >
             {summary.last24hChangeGrams >= 0 ? "+" : ""}
-            {displayWeight(summary.last24hChangeGrams)}
+            {displayWeight(Math.round(summary.last24hChangeGrams))}
           </p>
           <p className="text-micro text-muted-foreground">Recent trend</p>
         </div>
@@ -513,7 +615,7 @@ export function LitterGrowthTracker({
               </>
             )}
           </div>
-          <p className="text-micro text-muted-foreground">Day {maxDay} status</p>
+          <p className="text-micro text-muted-foreground">Day {puppyMaxDay} status</p>
         </div>
       </div>
 
@@ -542,7 +644,6 @@ export function LitterGrowthTracker({
             className="w-full min-w-[320px] overflow-visible"
             aria-label="Growth curve chart"
           >
-            {/* Grid lines */}
             {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
               const y = padding.top + chartHeight * ratio;
               return (
@@ -559,7 +660,6 @@ export function LitterGrowthTracker({
               );
             })}
 
-            {/* Benchmark Curve */}
             <path
               d={makePath(benchmarkCurve)}
               fill="none"
@@ -569,7 +669,6 @@ export function LitterGrowthTracker({
               strokeDasharray="4 4"
             />
 
-            {/* Active Puppy Curve */}
             <path
               d={makePath(selectedPuppy.records)}
               fill="none"
@@ -579,7 +678,6 @@ export function LitterGrowthTracker({
               strokeLinejoin="round"
             />
 
-            {/* Data Points */}
             {selectedPuppy.records.map((pt) => (
               <g key={pt.day}>
                 <circle
@@ -592,7 +690,6 @@ export function LitterGrowthTracker({
               </g>
             ))}
 
-            {/* X-axis days labels */}
             {[0, Math.round(maxDay / 2), maxDay].map((day) => (
               <text
                 key={day}
@@ -618,9 +715,15 @@ export function LitterGrowthTracker({
         >
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="size-3.5 text-brand-link" />
-            <span>Weigh-in History Ledger ({selectedPuppy.records.length} records)</span>
+            <span>
+              Weigh-in History Ledger ({selectedPuppy.records.length} records)
+            </span>
           </div>
-          {showHistoryTable ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+          {showHistoryTable ? (
+            <ChevronUp className="size-4" />
+          ) : (
+            <ChevronDown className="size-4" />
+          )}
         </button>
 
         {showHistoryTable && (
@@ -635,8 +738,9 @@ export function LitterGrowthTracker({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
-                {selectedPuppy.records.map((rec, idx) => {
-                  const gainFromBirth = rec.weightGrams - selectedPuppy.birthWeightGrams;
+                {selectedPuppy.records.map((rec) => {
+                  const gainFromBirth =
+                    rec.weightGrams - selectedPuppy.birthWeightGrams;
                   return (
                     <tr key={rec.day} className="hover:bg-muted/20 transition">
                       <td className="px-3 py-2 font-medium">Day {rec.day}</td>
@@ -644,16 +748,20 @@ export function LitterGrowthTracker({
                         {displayWeight(rec.weightGrams)}
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">
-                        {gainFromBirth >= 0 ? `+${displayWeight(gainFromBirth)}` : displayWeight(gainFromBirth)}
+                        {gainFromBirth >= 0
+                          ? `+${displayWeight(gainFromBirth)}`
+                          : displayWeight(gainFromBirth)}
                       </td>
                       {isBreeder && (
                         <td className="px-3 py-2 text-right">
-                          {idx > 0 && (
+                          {rec.day > 0 && (
                             <button
                               type="button"
+                              disabled={isPending}
                               onClick={() => handleDeleteRecord(rec.day)}
                               title="Delete record"
-                              className="text-muted-foreground hover:text-destructive transition"
+                              aria-label={`Delete Day ${rec.day} weight record`}
+                              className="text-muted-foreground hover:text-destructive transition disabled:opacity-50"
                             >
                               <Trash2 className="size-3.5" />
                             </button>
@@ -679,7 +787,9 @@ export function LitterGrowthTracker({
             className="w-full max-w-sm rounded-2xl border border-border bg-card p-4 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h4 className="text-base font-semibold">Log Weigh-In for {selectedPuppy.name}</h4>
+            <h4 className="text-base font-semibold">
+              Log Weigh-In for {selectedPuppy.name}
+            </h4>
             <p className="mt-1 text-xs text-muted-foreground">
               Record daily weight to update velocity calculations
             </p>
@@ -690,7 +800,7 @@ export function LitterGrowthTracker({
                 <input
                   type="number"
                   min={0}
-                  max={90}
+                  max={365}
                   value={newDay}
                   onChange={(e) => setNewDay(Number(e.target.value))}
                   className="mt-1 w-full rounded-xl border border-input bg-background p-2 text-sm"
@@ -704,10 +814,11 @@ export function LitterGrowthTracker({
                 </label>
                 <input
                   type="number"
-                  min={50}
-                  max={25000}
-                  value={newWeight}
-                  onChange={(e) => setNewWeight(Number(e.target.value))}
+                  step={unit === "g" ? "1" : "0.1"}
+                  min={unit === "g" ? 1 : 0.1}
+                  max={unit === "g" ? 150000 : 5290}
+                  value={newWeightInput}
+                  onChange={(e) => setNewWeightInput(Number(e.target.value))}
                   className="mt-1 w-full rounded-xl border border-input bg-background p-2 text-sm"
                   required
                 />
@@ -723,110 +834,31 @@ export function LitterGrowthTracker({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
-                >
-                  Save Weigh-In
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Add Puppy Modal */}
-      {showAddPupModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setShowAddPupModal(false)}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl border border-border bg-card p-4 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h4 className="text-base font-semibold">Add Puppy / Offspring</h4>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Register a puppy to track daily weight trajectory
-            </p>
-
-            <form onSubmit={handleCreatePuppy} className="mt-4 flex flex-col gap-3">
-              <div>
-                <label className="text-xs font-medium text-foreground">Puppy / Kit Name</label>
-                <input
-                  type="text"
-                  maxLength={50}
-                  placeholder="e.g. Zeus, Collar Green"
-                  value={newPupName}
-                  onChange={(e) => setNewPupName(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-input bg-background p-2 text-sm"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-foreground">Collar Color</label>
-                <div className="mt-1 flex flex-wrap gap-2">
-                  {PRESET_COLLAR_COLORS.map((c) => (
-                    <button
-                      key={c.hex}
-                      type="button"
-                      onClick={() => setNewPupColor(c.hex)}
-                      className={`size-6 rounded-full border-2 transition ${
-                        newPupColor === c.hex ? "scale-110 border-foreground shadow" : "border-transparent"
-                      }`}
-                      style={{ backgroundColor: c.hex }}
-                      title={c.name}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs font-medium text-foreground">Gender</label>
-                  <select
-                    value={newPupGender}
-                    onChange={(e) => setNewPupGender(e.target.value as "male" | "female")}
-                    className="mt-1 w-full rounded-xl border border-input bg-background p-2 text-sm"
-                  >
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-medium text-foreground">Birth Weight (g)</label>
-                  <input
-                    type="number"
-                    min={50}
-                    max={5000}
-                    value={newPupBirthWeight}
-                    onChange={(e) => setNewPupBirthWeight(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-input bg-background p-2 text-sm"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="mt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddPupModal(false)}
-                  className="rounded-xl border border-input px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={!newPupName.trim()}
+                  disabled={isPending}
                   className="rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
                 >
-                  Add to Litter
+                  {isPending ? "Saving..." : "Save Weigh-In"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      <AddOffspringModal
+        open={showAddPupModal}
+        onClose={() => setShowAddPupModal(false)}
+        name={newPupName}
+        onNameChange={setNewPupName}
+        color={newPupColor}
+        onColorChange={setNewPupColor}
+        gender={newPupGender}
+        onGenderChange={setNewPupGender}
+        birthWeight={newPupBirthWeight}
+        onBirthWeightChange={setNewPupBirthWeight}
+        onSubmit={handleCreatePuppy}
+        pending={isPending}
+      />
     </div>
   );
 }

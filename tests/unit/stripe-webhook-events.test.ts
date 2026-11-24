@@ -195,4 +195,116 @@ describe("stripe webhook — payments and connect", () => {
     expect(res.status).toBe(400);
     expect(rpc).not.toHaveBeenCalled();
   });
+
+  it("freezes an order and blocks payouts on charge.dispute.created", async () => {
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const res = await POST(
+      signed({
+        type: "charge.dispute.created",
+        livemode: false,
+        data: {
+          object: {
+            id: "dp_test_1",
+            payment_intent: "pi_test_1",
+            reason: "fraudulent",
+            metadata: { order_id: ORDER },
+          },
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("freeze_order_on_dispute", {
+      target_order: ORDER,
+      payment_intent_id: "pi_test_1",
+      dispute_id: "dp_test_1",
+      dispute_reason: "fraudulent",
+    });
+  });
+
+  it("freezes an order by payment_intent when dispute metadata omits order_id", async () => {
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const res = await POST(
+      signed({
+        type: "charge.dispute.created",
+        livemode: false,
+        data: {
+          object: {
+            id: "dp_test_2",
+            payment_intent: "pi_test_2",
+            reason: "product_not_received",
+            metadata: {},
+          },
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("freeze_order_on_dispute", {
+      target_order: null,
+      payment_intent_id: "pi_test_2",
+      dispute_id: "dp_test_2",
+      dispute_reason: "product_not_received",
+    });
+  });
+
+  it("ignores a dispute lacking both order_id and payment_intent", async () => {
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const res = await POST(
+      signed({
+        type: "charge.dispute.created",
+        livemode: false,
+        data: {
+          object: {
+            id: "dp_test_3",
+            metadata: {},
+          },
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("REFUSES a test-mode charge.dispute.created in production", async () => {
+    process.env.VERCEL_ENV = "production";
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const res = await POST(
+      signed({
+        type: "charge.dispute.created",
+        livemode: false,
+        data: {
+          object: {
+            id: "dp_test_4",
+            payment_intent: "pi_test_4",
+            metadata: { order_id: ORDER },
+          },
+        },
+      }),
+    );
+
+    expect(res.status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 if freeze_order_on_dispute fails so Stripe retries", async () => {
+    rpc.mockResolvedValueOnce({ error: { message: "db_unavailable" } });
+    const { POST } = await import("@/app/api/webhooks/stripe/route");
+    const res = await POST(
+      signed({
+        type: "charge.dispute.created",
+        livemode: false,
+        data: {
+          object: {
+            id: "dp_test_5",
+            payment_intent: "pi_test_5",
+            metadata: { order_id: ORDER },
+          },
+        },
+      }),
+    );
+
+    expect(res.status).toBe(500);
+  });
 });
