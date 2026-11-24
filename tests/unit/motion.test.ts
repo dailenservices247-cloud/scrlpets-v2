@@ -19,6 +19,12 @@ function tsxFiles(dir: string): string[] {
   });
 }
 
+const SUSPENSE_SKELETON_FILE = "src/components/ui/RouteSkeleton.tsx";
+function isSuspenseSkeletonFile(filePath: string): boolean {
+  const normalized = filePath.replaceAll("\\", "/");
+  return normalized === SUSPENSE_SKELETON_FILE || normalized.endsWith("/loading.tsx");
+}
+
 describe("motion tokens are defined once", () => {
   it.each(["--duration-ui", "--duration-morph", "--ease-realm"])(
     "%s is declared exactly once",
@@ -42,17 +48,31 @@ describe("no entry animation on static mount", () => {
    * §6: "Entry animations only where content genuinely arrives (Suspense
    * reveals), never on static mount."
    *
-   * The app has zero Suspense boundaries and zero loading.tsx, so there is
-   * currently nowhere an entry animation is permitted — which makes this a
-   * clean zero rather than a judgement call. It is a tripwire, not a permanent
-   * ban: when the first Suspense boundary lands, this test should be narrowed
-   * to "animate-* only inside a Suspense fallback" rather than deleted, so the
-   * permission arrives with the surface that earns it.
+   * Narrowed from zero to Suspense fallbacks only: `animate-pulse` is allowed
+   * inside `src/components/ui/RouteSkeleton.tsx` and route `loading.tsx` files,
+   * and remains forbidden everywhere else.
    */
-  it("no component carries a keyframe animation", () => {
-    const offenders = tsxFiles("src").filter((file) =>
-      /\banimate-[a-z0-9-]+/.test(readFileSync(file, "utf8")),
-    );
+  it("animate-* utilities appear only inside RouteSkeleton.tsx and loading.tsx fallbacks", () => {
+    const offenders = tsxFiles("src").filter((file) => {
+      if (isSuspenseSkeletonFile(file)) return false;
+      return /\banimate-[a-z0-9-]+/.test(readFileSync(file, "utf8"));
+    });
     expect(offenders).toEqual([]);
+  });
+
+  it("Suspense skeleton fallbacks only use animate-pulse", () => {
+    const skeletonFiles = tsxFiles("src").filter(isSuspenseSkeletonFile);
+    expect(skeletonFiles.length).toBeGreaterThanOrEqual(10);
+
+    const nonPulseOffenders: string[] = [];
+    for (const file of skeletonFiles) {
+      const matches = readFileSync(file, "utf8").match(/\banimate-[a-z0-9-]+/g) ?? [];
+      for (const match of matches) {
+        if (match !== "animate-pulse") {
+          nonPulseOffenders.push(`${file}:${match}`);
+        }
+      }
+    }
+    expect(nonPulseOffenders).toEqual([]);
   });
 });

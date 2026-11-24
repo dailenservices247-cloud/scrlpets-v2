@@ -1,12 +1,84 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Globe, Ruler, Clock, Video, Heart, Check, Accessibility } from "lucide-react";
+import { Globe, Ruler, Clock, Video, Heart, Check, Accessibility, Palette } from "lucide-react";
 import { setLocale } from "@/lib/i18n/actions";
 import { LOCALES, type Locale } from "@/lib/i18n/locale";
-import { savePreferences } from "@/lib/settings/actions";
+import { savePreferences, setThemeMode } from "@/lib/settings/actions";
+import {
+  DEFAULT_THEME_MODE,
+  resolveThemeMode,
+  type ThemeMode,
+} from "@/lib/settings/constants";
 import { cn } from "@/lib/utils";
+
+function applyThemeAttributes(mode: ThemeMode) {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.setAttribute("data-theme", mode);
+  root.classList.toggle("dark", mode !== "light");
+}
+
+function applyA11yAttributes(next: {
+  reduceMotion: boolean;
+  highContrast: boolean;
+  largeText: boolean;
+}) {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  if (next.reduceMotion) root.setAttribute("data-reduce-motion", "true");
+  else root.removeAttribute("data-reduce-motion");
+  if (next.highContrast) root.setAttribute("data-high-contrast", "true");
+  else root.removeAttribute("data-high-contrast");
+  if (next.largeText) root.setAttribute("data-large-text", "true");
+  else root.removeAttribute("data-large-text");
+}
+
+function subscribeThemeAttribute(onStoreChange: () => void): () => void {
+  if (typeof document === "undefined") return () => {};
+  const observer = new MutationObserver(onStoreChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+  return () => observer.disconnect();
+}
+
+function readThemeAttribute(): ThemeMode {
+  if (typeof document === "undefined") return DEFAULT_THEME_MODE;
+  return resolveThemeMode(document.documentElement.getAttribute("data-theme"));
+}
+
+const THEME_OPTIONS: ReadonlyArray<{
+  id: ThemeMode;
+  label: string;
+  description: string;
+  shellClass: string;
+  surfaceClass: string;
+}> = [
+  {
+    id: "matte",
+    label: "Matte Gray",
+    description: "Brand House signature slate",
+    shellClass: "bg-[#2a2a2d]",
+    surfaceClass: "bg-[#3a3b3d] border-[#4a4b4d]",
+  },
+  {
+    id: "dark",
+    label: "Dark Charcoal",
+    description: "Deeper low-glare studio surface",
+    shellClass: "bg-[#121215]",
+    surfaceClass: "bg-[#18181b] border-[#2e2f34]",
+  },
+  {
+    id: "light",
+    label: "Light Cream",
+    description: "Warm archival paper & high contrast",
+    shellClass: "bg-[#e0ddd0]",
+    surfaceClass: "bg-[#efede5] border-[#cfcbbd]",
+  },
+];
 
 const SPECIES_OPTIONS = [
   { id: "dog", label: "Dogs & Canines" },
@@ -29,6 +101,7 @@ export function PreferencesForm({
   initialReduceMotion = false,
   initialHighContrast = false,
   initialLargeText = false,
+  initialThemeMode,
   initialSpecies = [],
 }: {
   currentLocale: Locale;
@@ -38,10 +111,20 @@ export function PreferencesForm({
   initialReduceMotion?: boolean;
   initialHighContrast?: boolean;
   initialLargeText?: boolean;
+  initialThemeMode?: ThemeMode;
   initialSpecies?: string[];
 }) {
   const router = useRouter();
   const [locale, setChosenLocale] = useState<Locale>(currentLocale);
+  const syncedDocTheme = useSyncExternalStore(
+    subscribeThemeAttribute,
+    readThemeAttribute,
+    () => initialThemeMode ?? DEFAULT_THEME_MODE,
+  );
+  const [themeOverride, setThemeOverride] = useState<ThemeMode | null>(
+    initialThemeMode ?? null,
+  );
+  const themeMode = themeOverride ?? syncedDocTheme;
   const [units, setUnits] = useState<"imperial" | "metric">(initialUnits);
   const [timeFormat, setTimeFormat] = useState<"12h" | "24h">(initialTimeFormat);
   const [autoplay, setAutoplay] = useState<"always" | "wifi" | "never">(initialAutoplay);
@@ -52,15 +135,13 @@ export function PreferencesForm({
   const [savedNotice, setSavedNotice] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  function syncA11yDataset(next: { reduceMotion: boolean; highContrast: boolean; largeText: boolean }) {
-    if (typeof document === "undefined") return;
-    const root = document.documentElement;
-    if (next.reduceMotion) root.dataset.reduceMotion = "true";
-    else delete root.dataset.reduceMotion;
-    if (next.highContrast) root.dataset.highContrast = "true";
-    else delete root.dataset.highContrast;
-    if (next.largeText) root.dataset.largeText = "true";
-    else delete root.dataset.largeText;
+  function handleThemeChange(mode: ThemeMode) {
+    setThemeOverride(mode);
+    applyThemeAttributes(mode);
+    startTransition(async () => {
+      await setThemeMode(mode);
+      router.refresh();
+    });
   }
 
   async function handleLocaleChange(newLocale: Locale) {
@@ -88,12 +169,14 @@ export function PreferencesForm({
     fd.set("reduceMotion", String(reduceMotion));
     fd.set("highContrast", String(highContrast));
     fd.set("largeText", String(largeText));
+    fd.set("themeMode", themeMode);
     for (const s of species) {
       fd.append("speciesInterests", s);
     }
     startTransition(async () => {
       await savePreferences(fd);
-      syncA11yDataset({ reduceMotion, highContrast, largeText });
+      applyThemeAttributes(themeMode);
+      applyA11yAttributes({ reduceMotion, highContrast, largeText });
       setSavedNotice(true);
       router.refresh();
       setTimeout(() => setSavedNotice(false), 3000);
@@ -111,6 +194,60 @@ export function PreferencesForm({
           <span>Preferences updated and saved successfully across all sessions.</span>
         </div>
       )}
+
+      {/* 0. Brand House Surface Theme */}
+      <section
+        className="premium-panel rounded-2xl p-4 sm:p-5"
+        data-testid="preferences-theme-section"
+      >
+        <div className="flex items-center gap-2">
+          <Palette className="size-4.5 text-brand-link" aria-hidden />
+          <h2 className="text-sm font-bold text-foreground">Appearance & Surface Mode</h2>
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Switch between Brand House Matte Gray, deep Charcoal Dark, and warm Cream Light with AA contrast.
+        </p>
+
+        <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {THEME_OPTIONS.map((opt) => {
+            const isSelected = themeMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => handleThemeChange(opt.id)}
+                data-testid={`pref-theme-${opt.id}`}
+                className={cn(
+                  "flex min-h-14 items-center justify-between gap-3 rounded-xl border p-3 text-left transition",
+                  isSelected
+                    ? "border-primary/70 bg-primary/15 text-foreground"
+                    : "border-border/70 bg-card/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                )}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "grid size-8 shrink-0 place-items-center rounded-lg border border-border/70 p-1",
+                      opt.shellClass,
+                    )}
+                  >
+                    <span className={cn("size-full rounded-sm border", opt.surfaceClass)} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-bold text-foreground">{opt.label}</div>
+                    <div className="truncate text-micro text-muted-foreground">
+                      {opt.description}
+                    </div>
+                  </div>
+                </div>
+                {isSelected && <Check className="size-4 shrink-0 text-brand-link" aria-hidden />}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* 1. Language & Display Language */}
       <section className="premium-panel rounded-2xl p-4 sm:p-5">
@@ -204,7 +341,7 @@ export function PreferencesForm({
       {/* 3. Time Display */}
       <section className="premium-panel rounded-2xl p-4 sm:p-5">
         <div className="flex items-center gap-2">
-          <Clock className="size-4.5 text-accent-foreground" />
+          <Clock className="size-4.5 text-brand-link" />
           <h2 className="text-sm font-bold text-foreground">Time Format & Timestamping</h2>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -293,19 +430,19 @@ export function PreferencesForm({
                 onToggle: () => {
                   const next = !reduceMotion;
                   setReduceMotion(next);
-                  syncA11yDataset({ reduceMotion: next, highContrast, largeText });
+                  applyA11yAttributes({ reduceMotion: next, highContrast, largeText });
                 },
               },
               {
                 testId: "pref-high-contrast",
                 label: "High Contrast Text & Borders",
                 description:
-                  "Boosts muted captions and card dividers for stronger legibility across dark surfaces.",
+                  "Boosts muted captions and card dividers for stronger legibility across surfaces.",
                 checked: highContrast,
                 onToggle: () => {
                   const next = !highContrast;
                   setHighContrast(next);
-                  syncA11yDataset({ reduceMotion, highContrast: next, largeText });
+                  applyA11yAttributes({ reduceMotion, highContrast: next, largeText });
                 },
               },
               {
@@ -317,7 +454,7 @@ export function PreferencesForm({
                 onToggle: () => {
                   const next = !largeText;
                   setLargeText(next);
-                  syncA11yDataset({ reduceMotion, highContrast, largeText: next });
+                  applyA11yAttributes({ reduceMotion, highContrast, largeText: next });
                 },
               },
             ] as const
@@ -359,7 +496,7 @@ export function PreferencesForm({
       {/* 6. Species Interests & Program Focus */}
       <section className="premium-panel rounded-2xl p-4 sm:p-5">
         <div className="flex items-center gap-2">
-          <Heart className="size-4.5 text-primary" />
+          <Heart className="size-4.5 text-brand-link" />
           <h2 className="text-sm font-bold text-foreground">Breeding Program & Species Focus</h2>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">

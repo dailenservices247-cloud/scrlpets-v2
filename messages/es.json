@@ -1141,6 +1141,17 @@
     "title": "Configuración y Privacidad",
     "subtitle": "Administre su perfil, preferencias, seguridad y cuentas de crianza",
     "back": "Volver",
+    "accountCenterEyebrow": "Centro de Cuenta",
+    "searchPlaceholder": "Buscar ajustes, verificación, pagos, privacidad…",
+    "searchEmpty": "Ningún ajuste coincide con «{query}».",
+    "clearSearch": "Limpiar búsqueda",
+    "categoriesAll": "Todos los ajustes",
+    "appearanceLabel": "Modo de superficie",
+    "themeLabels": {
+      "matte": "Gris Mate",
+      "dark": "Oscuro",
+      "light": "Claro"
+    },
     "groups": {
       "account": "Cuenta e Identidad",
       "experience": "Preferencias y Experiencia",
@@ -1161,12 +1172,12 @@
         "subtitle": "Insignia de Stripe Identity requerida para ventas y sementales"
       },
       "preferences": {
-        "title": "Idioma y Configuración Regional",
-        "subtitle": "Idioma (English/Español), unidades, hora y enfoque de especies"
+        "title": "Apariencia, Idioma y Región",
+        "subtitle": "Tema, idioma (English/Español), unidades, hora y enfoque de especies"
       },
       "notifications": {
         "title": "Notificaciones y Alertas",
-        "subtitle": "Mensajes directos, depósitos en garantía, aniversarios y sonidos"
+        "subtitle": "Mensajes directos, actualizaciones de pago retenido, aniversarios y sonidos"
       },
       "privacy": {
         "title": "Privacidad y Visibilidad",
@@ -1194,7 +1205,7 @@
       },
       "terms": {
         "title": "Términos del Servicio",
-        "subtitle": "Acuerdos de custodia, términos del mercado y arbitraje"
+        "subtitle": "Acuerdos de pago retenido, términos del mercado y arbitraje"
       },
       "privacyPolicy": {
         "title": "Política de Privacidad",

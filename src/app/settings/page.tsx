@@ -1,22 +1,18 @@
-import Link from "next/link";
+import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
-import {
-  BadgeCheck,
-  Banknote,
-  Bell,
-  BookOpen,
-  ChevronRight,
-  CircleUser,
-  CreditCard,
-  Eye,
-  FileText,
-  Languages,
-  Lock,
-  Scale,
-  ShieldCheck,
-  UserPlus,
-} from "lucide-react";
 import { AppPage } from "@/components/app/AppPage";
+import {
+  SettingsCenterClient,
+  type SettingsGroupItem,
+} from "@/components/settings/SettingsCenterClient";
+import { getSessionUser } from "@/lib/auth/session";
+import { LOCALE_COOKIE, resolveLocale } from "@/lib/i18n/locale";
+import { getPayoutStatus } from "@/lib/payments/actions";
+import { getProfileById } from "@/lib/profiles/queries";
+import { PREFERENCES_COOKIE, parsePreferencesCookie } from "@/lib/settings/constants";
+import { getMySubscription } from "@/lib/subscriptions/queries";
+import { createClient } from "@/lib/supabase/server";
+import { getMyTrustState } from "@/lib/verification/queries";
 
 export const metadata = {
   title: "Settings & Privacy | Scrlpets",
@@ -24,61 +20,118 @@ export const metadata = {
 };
 
 export default async function SettingsIndexPage() {
-  const t = await getTranslations("settings");
+  const [t, user, store] = await Promise.all([
+    getTranslations("settings"),
+    getSessionUser(),
+    cookies(),
+  ]);
 
-  const groups = [
+  const locale = resolveLocale(store.get(LOCALE_COOKIE)?.value);
+  const prefs = parsePreferencesCookie(store.get(PREFERENCES_COOKIE)?.value);
+
+  const [profile, trustState, payoutStatus, subscription, mfaEnrolled] = user
+    ? await Promise.all([
+        getProfileById(user.id).catch(() => null),
+        getMyTrustState().catch(() => null),
+        getPayoutStatus().catch(() => null),
+        getMySubscription().catch(() => null),
+        (async () => {
+          try {
+            const supabase = await createClient();
+            const { data } = await supabase.auth.mfa.listFactors();
+            return (data?.totp ?? []).some((f) => f.status === "verified");
+          } catch {
+            return false;
+          }
+        })(),
+      ])
+    : [null, null, null, null, false];
+
+  const verificationLabel =
+    trustState?.identity === "verified"
+      ? "Verified"
+      : trustState?.identity === "pending"
+        ? "In review"
+        : "Not started";
+  const verificationTone =
+    trustState?.identity === "verified"
+      ? ("spine" as const)
+      : trustState?.identity === "pending"
+        ? ("amber" as const)
+        : ("neutral" as const);
+
+  const payoutLabel = payoutStatus?.payoutsEnabled
+    ? "Ready"
+    : payoutStatus?.hasAccount
+      ? "In review"
+      : "Not set up";
+  const payoutTone = payoutStatus?.payoutsEnabled ? ("spine" as const) : ("neutral" as const);
+
+  const groups: SettingsGroupItem[] = [
     {
+      id: "account",
       title: t("groups.account"),
       rows: [
         {
           href: "/settings/profile",
           testid: "settings-row-profile",
-          icon: CircleUser,
+          iconKey: "profile",
           title: t("rows.profile.title"),
           subtitle: t("rows.profile.subtitle"),
           color: "text-brand-link bg-primary/10",
+          statusLabel: profile?.username ? `@${profile.username}` : undefined,
+          statusTone: "neutral",
         },
         {
           href: "/settings/account",
           testid: "settings-row-account",
-          icon: ShieldCheck,
+          iconKey: "account",
           title: t("rows.account.title"),
           subtitle: t("rows.account.subtitle"),
           color: "text-brand-link bg-primary/10",
+          statusLabel: mfaEnrolled ? "2FA active" : "Password",
+          statusTone: mfaEnrolled ? "spine" : "amber",
         },
         {
           href: "/settings/verification",
           testid: "settings-row-verification",
-          icon: BadgeCheck,
+          iconKey: "verification",
           title: t("rows.verification.title"),
           subtitle: t("rows.verification.subtitle"),
           color: "text-secondary-foreground bg-secondary/15",
+          statusLabel: verificationLabel,
+          statusTone: verificationTone,
         },
       ],
     },
     {
+      id: "experience",
       title: t("groups.experience"),
       rows: [
         {
           href: "/settings/preferences",
           testid: "settings-row-preferences",
-          icon: Languages,
+          iconKey: "preferences",
           title: t("rows.preferences.title"),
           subtitle: t("rows.preferences.subtitle"),
           color: "text-brand-link bg-primary/10",
+          statusLabel: `${t(`themeLabels.${prefs.themeMode}`)} · ${locale.toUpperCase()}`,
+          statusTone: "wine",
         },
         {
           href: "/settings/notifications",
           testid: "settings-row-notifications",
-          icon: Bell,
+          iconKey: "notifications",
           title: t("rows.notifications.title"),
           subtitle: t("rows.notifications.subtitle"),
           color: "text-secondary-foreground bg-secondary/15",
+          statusLabel: "Active",
+          statusTone: "spine",
         },
         {
           href: "/settings/privacy",
           testid: "settings-row-privacy",
-          icon: Eye,
+          iconKey: "privacy",
           title: t("rows.privacy.title"),
           subtitle: t("rows.privacy.subtitle"),
           color: "text-foreground bg-muted",
@@ -86,28 +139,33 @@ export default async function SettingsIndexPage() {
       ],
     },
     {
+      id: "commerce",
       title: t("groups.commerce"),
       rows: [
         {
           href: "/settings/payouts",
           testid: "settings-row-payouts",
-          icon: Banknote,
+          iconKey: "payouts",
           title: t("rows.payouts.title"),
           subtitle: t("rows.payouts.subtitle"),
           color: "text-secondary-foreground bg-secondary/15",
+          statusLabel: payoutLabel,
+          statusTone: payoutTone,
         },
         {
           href: "/settings/subscription",
           testid: "settings-row-subscription",
-          icon: CreditCard,
+          iconKey: "subscription",
           title: t("rows.subscription.title"),
           subtitle: t("rows.subscription.subtitle"),
           color: "text-brand-link bg-primary/10",
+          statusLabel: subscription?.tierKey ?? "Free tier",
+          statusTone: subscription ? "wine" : "neutral",
         },
         {
           href: "/settings/referrals",
           testid: "settings-row-referrals",
-          icon: UserPlus,
+          iconKey: "referrals",
           title: t("rows.referrals.title"),
           subtitle: t("rows.referrals.subtitle"),
           color: "text-foreground bg-muted",
@@ -115,20 +173,23 @@ export default async function SettingsIndexPage() {
       ],
     },
     {
+      id: "legal",
       title: t("groups.legal"),
       rows: [
         {
           href: "/guides/animal-legality",
           testid: "settings-row-animal-legality",
-          icon: Scale,
+          iconKey: "animalLegality",
           title: t("rows.animalLegality.title"),
           subtitle: t("rows.animalLegality.subtitle"),
           color: "text-secondary-foreground bg-secondary/15",
+          statusLabel: "Federal & State",
+          statusTone: "spine",
         },
         {
           href: "/guidelines",
           testid: "settings-row-guidelines",
-          icon: BookOpen,
+          iconKey: "guidelines",
           title: t("rows.guidelines.title"),
           subtitle: t("rows.guidelines.subtitle"),
           color: "text-foreground bg-muted",
@@ -136,7 +197,7 @@ export default async function SettingsIndexPage() {
         {
           href: "/terms",
           testid: "settings-row-terms",
-          icon: FileText,
+          iconKey: "terms",
           title: t("rows.terms.title"),
           subtitle: t("rows.terms.subtitle"),
           color: "text-foreground bg-muted",
@@ -144,7 +205,7 @@ export default async function SettingsIndexPage() {
         {
           href: "/privacy",
           testid: "settings-row-privacy-policy",
-          icon: Lock,
+          iconKey: "privacyPolicy",
           title: t("rows.privacyPolicy.title"),
           subtitle: t("rows.privacyPolicy.subtitle"),
           color: "text-foreground bg-muted",
@@ -154,63 +215,27 @@ export default async function SettingsIndexPage() {
   ];
 
   return (
-    <AppPage>
-      <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
-        <header className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl text-foreground">
-              {t("title")}
-            </h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("subtitle")}
-            </p>
-          </div>
-          <Link
-            href="/menu"
-            className="rounded-lg border border-border/70 bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-          >
-            {t("back")}
-          </Link>
-        </header>
-
-        <div className="space-y-6" data-testid="settings-rows">
-          {groups.map((group) => (
-            <div key={group.title} className="space-y-2">
-              <h2 className="px-1 text-micro font-bold uppercase tracking-wider text-muted-foreground">
-                {group.title}
-              </h2>
-              <div className="premium-panel divide-y divide-border/40 overflow-hidden rounded-2xl">
-                {group.rows.map((row) => (
-                  <Link
-                    key={row.href}
-                    href={row.href}
-                    className="flex min-h-14 items-center gap-3.5 px-4 py-3 transition hover:bg-muted/50"
-                    data-testid={row.testid}
-                  >
-                    <span
-                      className={`grid size-9 shrink-0 place-items-center rounded-xl ${row.color}`}
-                    >
-                      <row.icon className="size-4" aria-hidden />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-ui font-semibold text-foreground leading-tight">
-                        {row.title}
-                      </div>
-                      <div className="mt-0.5 text-micro text-muted-foreground leading-normal truncate">
-                        {row.subtitle}
-                      </div>
-                    </div>
-                    <ChevronRight
-                      className="size-4 shrink-0 text-muted-foreground/70"
-                      aria-hidden
-                    />
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+    <AppPage wide>
+      <SettingsCenterClient
+        groups={groups}
+        title={t("title")}
+        subtitle={t("subtitle")}
+        backLabel={t("back")}
+        initialThemeMode={prefs.themeMode}
+        labels={{
+          accountCenterEyebrow: t("accountCenterEyebrow"),
+          searchPlaceholder: t("searchPlaceholder"),
+          searchEmptyTemplate: String(t.raw("searchEmpty")),
+          clearSearch: t("clearSearch"),
+          categoriesAll: t("categoriesAll"),
+          appearanceLabel: t("appearanceLabel"),
+          themeLabels: {
+            matte: t("themeLabels.matte"),
+            dark: t("themeLabels.dark"),
+            light: t("themeLabels.light"),
+          },
+        }}
+      />
     </AppPage>
   );
 }

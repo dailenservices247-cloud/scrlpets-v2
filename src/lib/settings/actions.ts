@@ -4,7 +4,13 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 
-import { PREFERENCES_COOKIE, NOTIFICATIONS_COOKIE } from "./constants";
+import {
+  PREFERENCES_COOKIE,
+  NOTIFICATIONS_COOKIE,
+  parsePreferencesCookie,
+  resolveThemeMode,
+  type ThemeMode,
+} from "./constants";
 
 export async function savePreferences(formData: FormData): Promise<{ ok: boolean; error?: string }> {
   const supabase = await createClient();
@@ -13,25 +19,22 @@ export async function savePreferences(formData: FormData): Promise<{ ok: boolean
   } = await supabase.auth.getUser();
 
   const store = await cookies();
-  let existing: Record<string, unknown> = {};
-  const existingRaw = store.get(PREFERENCES_COOKIE)?.value;
-  if (existingRaw) {
-    try {
-      existing = JSON.parse(existingRaw) as Record<string, unknown>;
-    } catch {
-      existing = {};
-    }
-  }
+  const existing = parsePreferencesCookie(store.get(PREFERENCES_COOKIE)?.value);
 
   const units = formData.get("units") === "metric" ? "metric" : "imperial";
   const timeFormat = formData.get("timeFormat") === "24h" ? "24h" : "12h";
-  const autoplayMedia = String(formData.get("autoplayMedia") ?? "always");
+  const rawAutoplay = String(formData.get("autoplayMedia") ?? existing.autoplayMedia);
+  const autoplayMedia =
+    rawAutoplay === "wifi" || rawAutoplay === "never" ? rawAutoplay : "always";
 
-  const readBoolField = (key: string): boolean => {
+  const readBoolField = (key: keyof typeof existing): boolean => {
     const raw = formData.get(key);
     if (raw === null) return Boolean(existing[key]);
     return raw === "true" || raw === "on" || raw === "1";
   };
+
+  const rawTheme = formData.get("themeMode");
+  const themeMode = rawTheme === null ? existing.themeMode : resolveThemeMode(rawTheme);
 
   const prefs = {
     units,
@@ -40,6 +43,7 @@ export async function savePreferences(formData: FormData): Promise<{ ok: boolean
     reduceMotion: readBoolField("reduceMotion"),
     highContrast: readBoolField("highContrast"),
     largeText: readBoolField("largeText"),
+    themeMode,
   };
 
   store.set(PREFERENCES_COOKIE, JSON.stringify(prefs), {
@@ -63,7 +67,32 @@ export async function savePreferences(formData: FormData): Promise<{ ok: boolean
   revalidatePath("/", "layout");
   revalidatePath("/settings");
   revalidatePath("/settings/preferences");
+  revalidatePath("/menu");
   return { ok: true };
+}
+
+export async function setThemeMode(mode: ThemeMode): Promise<{ ok: boolean; themeMode: ThemeMode }> {
+  const store = await cookies();
+  const existing = parsePreferencesCookie(store.get(PREFERENCES_COOKIE)?.value);
+  const themeMode = resolveThemeMode(mode);
+
+  const nextPrefs = {
+    ...existing,
+    themeMode,
+  };
+
+  store.set(PREFERENCES_COOKIE, JSON.stringify(nextPrefs), {
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: "lax",
+    httpOnly: false,
+  });
+
+  revalidatePath("/", "layout");
+  revalidatePath("/menu");
+  revalidatePath("/settings");
+  revalidatePath("/settings/preferences");
+  return { ok: true, themeMode };
 }
 
 export async function saveNotificationSettings(formData: FormData): Promise<{ ok: boolean }> {
@@ -74,7 +103,7 @@ export async function saveNotificationSettings(formData: FormData): Promise<{ ok
 
   const notifs = {
     messages,
-    orders: true, // Always on for escrow and transactional safety
+    orders: true, // Always on for held-payment and transactional safety
     milestones,
     packActivity,
     sounds,

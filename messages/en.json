@@ -1141,6 +1141,17 @@
     "title": "Settings & Privacy",
     "subtitle": "Manage your profile, preferences, security, and breeding accounts",
     "back": "Back",
+    "accountCenterEyebrow": "Account Center",
+    "searchPlaceholder": "Search settings, verification, payouts, privacy…",
+    "searchEmpty": "No settings match “{query}”.",
+    "clearSearch": "Clear search",
+    "categoriesAll": "All settings",
+    "appearanceLabel": "Surface mode",
+    "themeLabels": {
+      "matte": "Matte Gray",
+      "dark": "Dark",
+      "light": "Light"
+    },
     "groups": {
       "account": "Account & Identity",
       "experience": "Preferences & Experience",
@@ -1161,20 +1172,20 @@
         "subtitle": "Stripe Identity badge required for animal & stud listings"
       },
       "preferences": {
-        "title": "Language & Regional",
-        "subtitle": "Language (English/Español), units, time, and species focus"
+        "title": "Appearance, Language & Regional",
+        "subtitle": "Theme mode, language (English/Español), units, time, and species focus"
       },
       "notifications": {
         "title": "Notifications & Alerts",
-        "subtitle": "Direct messages, escrow updates, gotcha days, and sounds"
+        "subtitle": "Direct messages, held payment updates, gotcha days, and sounds"
       },
       "privacy": {
         "title": "Privacy & Visibility",
         "subtitle": "Pedigree lineage tree privacy and reciprocal read receipts"
       },
       "payouts": {
-        "title": "Seller Payouts & Escrow",
-        "subtitle": "Stripe Connect custom onboarding, balances, and payouts"
+        "title": "Seller Payouts & Held Payments",
+        "subtitle": "Stripe Connect onboarding, balances, and payouts"
       },
       "subscription": {
         "title": "Membership & Plan",
@@ -1194,7 +1205,7 @@
       },
       "terms": {
         "title": "Terms of Service",
-        "subtitle": "Escrow agreements, marketplace terms, and arbitration"
+        "subtitle": "Held payment agreements, marketplace terms, and arbitration"
       },
       "privacyPolicy": {
         "title": "Privacy Policy",

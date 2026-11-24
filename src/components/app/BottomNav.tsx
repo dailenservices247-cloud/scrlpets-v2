@@ -24,11 +24,11 @@ export function BottomNav({ unreadMessages = 0 }: { unreadMessages?: number }) {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t lg:hidden border-border/80 bg-[#202124]/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-[color:var(--shell-deep)]/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl lg:hidden"
       aria-label="Primary"
       data-testid="bottom-nav"
     >
-      <div className="grid grid-cols-5 items-end gap-1">
+      <div className="mx-auto grid w-full max-w-2xl grid-cols-5 items-end gap-1 px-3">
         {items.map((item) => {
           const Icon = item.icon;
           const active = item.match(pathname);
