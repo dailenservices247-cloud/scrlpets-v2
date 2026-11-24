@@ -10,13 +10,9 @@ import { getSessionUser } from "@/lib/auth/session";
 import { getUnreadCount } from "@/lib/notifications/queries";
 import { getUnreadConversationCount } from "@/lib/messaging/queries";
 
-// F7: responsive web shell. Desktop (lg+) = left SideNav + a centered readable
-// content column; mobile = full-width column + fixed BottomNav (unchanged).
-//
-// The header and footer live here rather than on individual routes: rendered on
-// one route each, persistent chrome is not persistent. `showBottomNav={false}`
-// means "full-screen task" (compose, onboarding, edit) — those keep their own
-// cancel/back and get no shell chrome at all, header and footer included.
+// F7: responsive web shell. Desktop (lg+) = left SideNav + centered readable
+// content column (or expanded wide shell for /market, /watch, /settings, /brand-os);
+// mobile/tablet = full-width column + fixed BottomNav.
 export async function AppPage({
   children,
   header,
@@ -27,7 +23,7 @@ export async function AppPage({
   /** Extra row inside the app header, under the wordmark. Feed uses it for the composer prompt. */
   header?: ReactNode;
   showBottomNav?: boolean;
-  /** Expands the desktop container for operational command center surfaces (e.g. /admin). */
+  /** Expands the desktop container for multi-column & operational surfaces (e.g. /market, /watch, /settings, /admin). */
   wide?: boolean;
 }) {
   // Only read for the chrome that displays it — a full-screen task pays nothing.
@@ -50,9 +46,7 @@ export async function AppPage({
       <div
         className={cn(
           "app-surface flex min-h-dvh w-full min-w-0 flex-col",
-          wide
-            ? "lg:max-w-[calc(100%-15rem)]"
-            : "lg:flex-1 lg:max-w-[720px]",
+          wide ? "lg:flex-1" : "lg:flex-1 lg:max-w-[720px]",
         )}
       >
         {showBottomNav && (

@@ -1,7 +1,16 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Sparkles, Store, UserCheck } from "lucide-react";
 import { formatPrice } from "@/lib/shop/format";
 import type { ShopProduct } from "@/lib/shop/queries";
+
+function isUnoptimizedSrc(src: string): boolean {
+  return (
+    src.endsWith(".svg") ||
+    src.startsWith("/design-fixtures/") ||
+    (!src.startsWith("/") && !/^https:\/\/[^/]+\.(supabase\.co|scrlpets\.com)(?:\/|$)/i.test(src))
+  );
+}
 
 export function ProductCard({ product }: { product: ShopProduct }) {
   const sellerDisplayName =
@@ -15,12 +24,13 @@ export function ProductCard({ product }: { product: ShopProduct }) {
     >
       <div className="relative aspect-square w-full bg-muted/40">
         {product.mediaUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <Image
             src={product.mediaUrl}
             alt=""
-            className="aspect-square w-full object-cover"
-            loading="lazy"
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="object-cover"
+            unoptimized={isUnoptimizedSrc(product.mediaUrl)}
           />
         ) : (
           <div className="grid aspect-square w-full place-items-center text-3xl font-semibold text-muted-foreground" aria-hidden>
@@ -75,9 +85,13 @@ export function ProductCard({ product }: { product: ShopProduct }) {
               product.stockQuantity === 0 ? (
                 <span className="text-micro font-medium text-destructive">Out of stock</span>
               ) : product.stockQuantity <= 3 ? (
-                <span className="text-micro font-medium text-amber-400">Only {product.stockQuantity} left</span>
+                <span className="text-micro font-medium text-amber-700 dark:text-amber-400">
+                  Only {product.stockQuantity} left
+                </span>
               ) : (
-                <span className="text-micro text-emerald-400">{product.stockQuantity} in stock</span>
+                <span className="text-micro font-medium text-emerald-700 dark:text-emerald-400">
+                  {product.stockQuantity} in stock
+                </span>
               )
             ) : (
               <span className="text-micro text-muted-foreground">Made to order</span>

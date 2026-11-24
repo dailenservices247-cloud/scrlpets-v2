@@ -67,6 +67,12 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "**.supabase.co" },
+      { protocol: "https", hostname: "**.scrlpets.com" },
+    ],
+  },
   // The doorway rule (visual system spec §5). Without this flag React's
   // <ViewTransition> is inert, so tapping a tile cuts to the destination
   // instead of the tapped media growing into it. Browsers without View

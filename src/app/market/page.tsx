@@ -61,10 +61,12 @@ export default async function MarketPage({
   const t = await getTranslations("market");
 
   return (
-    <AppPage>
+    <AppPage wide>
       <section className="px-4 pb-4 pt-6">
         <p className="eyebrow">{t("eyebrow")}</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{t("title")}</h1>
+        <h1 className="mt-1 font-serif text-3xl font-normal tracking-tight sm:text-4xl">
+          {t("title")}
+        </h1>
         {/* Unconditional on purpose: /brand-os was the only Service-creation
             surface and the menu hid it behind an operator check, so a groomer
             with no animals and no brand could never find it. */}
@@ -292,7 +294,7 @@ async function SuppliesTab({
             {t("empty")}
           </p>
         ) : (
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="shop-grid">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="shop-grid">
             {deduplicatedProducts.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
@@ -350,7 +352,7 @@ async function ServicesTab({ category }: { category?: string }) {
             {t("empty")}
           </p>
         ) : (
-          <ul className="flex flex-col gap-3" data-testid="services-list">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="services-list">
             {services.map((s) => (
               <ServiceCard key={s.id} service={s} viewerId={viewer?.id} returnPath={returnPath} />
             ))}

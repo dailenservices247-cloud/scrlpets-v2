@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { BadgeCheck, Building2, Calendar, ShieldAlert, UserCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -8,6 +9,14 @@ import { ServiceContactButton } from "@/components/services/ServiceContactButton
 import { BookingRequestModal } from "@/components/services/BookingRequestModal";
 import { formatPrice } from "@/lib/shop/format";
 import type { ProviderService } from "@/lib/services/queries";
+
+function isUnoptimizedSrc(src: string): boolean {
+  return (
+    src.endsWith(".svg") ||
+    src.startsWith("/design-fixtures/") ||
+    (!src.startsWith("/") && !/^https:\/\/[^/]+\.(supabase\.co|scrlpets\.com)(?:\/|$)/i.test(src))
+  );
+}
 
 /**
  * ServiceCard: Presents services offered by both independent providers (@username)
@@ -38,13 +47,17 @@ export function ServiceCard({
   return (
     <li className="rounded-2xl border bg-card p-4 transition hover:border-primary/40" data-testid="service-card">
       {s.mediaUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={s.mediaUrl}
-          alt=""
-          className="mb-3 h-44 w-full rounded-xl object-cover"
-          data-testid={`service-photo-${s.id}`}
-        />
+        <div className="relative mb-3 h-44 w-full overflow-hidden rounded-xl bg-muted/30">
+          <Image
+            src={s.mediaUrl}
+            alt=""
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            className="object-cover"
+            unoptimized={isUnoptimizedSrc(s.mediaUrl)}
+            data-testid={`service-photo-${s.id}`}
+          />
+        </div>
       )}
 
       {/* Badges row: Category, Organization Type, Verification */}
@@ -87,7 +100,7 @@ export function ServiceCard({
         )}
 
         {s.depositRequired && (
-          <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-micro font-medium text-amber-400">
+          <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-micro font-medium text-amber-700 dark:text-amber-400">
             Deposit Required
           </span>
         )}
@@ -132,7 +145,7 @@ export function ServiceCard({
       )}
 
       {s.bookingNotice && (
-        <p className="mt-2 flex items-center gap-1.5 text-micro text-amber-400/90">
+        <p className="mt-2 flex items-center gap-1.5 text-micro text-amber-700 dark:text-amber-400/90">
           <ShieldAlert className="size-3 shrink-0" />
           <span className="truncate">{s.bookingNotice}</span>
         </p>

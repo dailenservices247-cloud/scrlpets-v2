@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import { cookies } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
-import { PREFERENCES_COOKIE } from "@/lib/settings/constants";
+import { PREFERENCES_COOKIE, parsePreferencesCookie } from "@/lib/settings/constants";
 
-const inter = Inter({
-  variable: "--font-inter",
+const geistSans = Geist({
+  variable: "--font-geist-sans",
   subsets: ["latin"],
   display: "swap",
 });
@@ -18,8 +18,16 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-instrument-serif",
+  weight: "400",
+  style: ["normal", "italic"],
+  subsets: ["latin"],
+  display: "swap",
+});
+
 export const viewport: Viewport = {
-  themeColor: "#18181b",
+  themeColor: "#2a2a2d",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -46,28 +54,16 @@ export default async function RootLayout({
   const locale = await getLocale();
   const messages = await getMessages();
   const cookieStore = await cookies();
-  let a11yPrefs = { reduceMotion: false, highContrast: false, largeText: false };
-  const rawPrefs = cookieStore.get(PREFERENCES_COOKIE)?.value;
-  if (rawPrefs) {
-    try {
-      const parsed = JSON.parse(rawPrefs) as Record<string, unknown>;
-      a11yPrefs = {
-        reduceMotion: Boolean(parsed.reduceMotion),
-        highContrast: Boolean(parsed.highContrast),
-        largeText: Boolean(parsed.largeText),
-      };
-    } catch {
-      // Malformed preference cookie falls back to defaults.
-    }
-  }
+  const prefs = parsePreferencesCookie(cookieStore.get(PREFERENCES_COOKIE)?.value);
 
   return (
     <html
       lang={locale}
-      className={`${inter.variable} ${geistMono.variable} dark h-full antialiased`}
-      data-reduce-motion={a11yPrefs.reduceMotion ? "true" : undefined}
-      data-high-contrast={a11yPrefs.highContrast ? "true" : undefined}
-      data-large-text={a11yPrefs.largeText ? "true" : undefined}
+      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} ${prefs.themeMode === "light" ? "" : "dark"} h-full antialiased`}
+      data-theme={prefs.themeMode}
+      data-reduce-motion={prefs.reduceMotion ? "true" : undefined}
+      data-high-contrast={prefs.highContrast ? "true" : undefined}
+      data-large-text={prefs.largeText ? "true" : undefined}
     >
       <body className="min-h-dvh bg-background text-foreground">
         <a

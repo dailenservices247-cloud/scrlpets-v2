@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Bell, Search } from "lucide-react";
+import { Bell, PlayCircle, Search, ShoppingBag } from "lucide-react";
 import { Wordmark } from "@/components/brand/Wordmark";
 
 export function AppHeader({
@@ -13,19 +13,36 @@ export function AppHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="border-b border-border/80 bg-background/88 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl" data-testid="app-header">
-      <div className="flex items-center justify-between">
-        <Link href="/" aria-label="Scrlpets home" className="rounded-md focus:outline-none focus:ring-2 focus:ring-ring">
+    <header
+      className="border-b border-border/80 bg-background/88 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl"
+      data-testid="app-header"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          href="/"
+          aria-label="Scrlpets home"
+          className="rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
+        >
           <Wordmark size={23} />
         </Link>
-        {/* Search and notifications are hidden on desktop: SideNav carries both
-            already, and once this header moved into the shell they appeared
-            twice on every large screen. The header itself stays — the feed's
-            composer prompt renders in it via `children`, and hiding the whole
-            header would take that with it. */}
-        <div className="flex items-center gap-2">
-          {/* R11: this icon looked like search but linked to /shop — now that
-              real search exists it goes where it says. */}
+        {/* Mobile/tablet quick actions (hidden on desktop where SideNav surfaces them). */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <Link
+            href="/watch"
+            className="grid size-9 place-items-center rounded-full border border-border/80 bg-muted/45 text-muted-foreground transition hover:text-foreground lg:hidden"
+            aria-label="Watch"
+            data-testid="header-watch"
+          >
+            <PlayCircle className="size-4" aria-hidden />
+          </Link>
+          <Link
+            href="/cart"
+            className="grid size-9 place-items-center rounded-full border border-border/80 bg-muted/45 text-muted-foreground transition hover:text-foreground lg:hidden"
+            aria-label="Cart"
+            data-testid="header-cart"
+          >
+            <ShoppingBag className="size-4" aria-hidden />
+          </Link>
           <Link
             href="/search"
             className="grid size-9 place-items-center rounded-full border border-border/80 bg-muted/45 text-muted-foreground transition hover:text-foreground lg:hidden"
@@ -53,7 +70,11 @@ export function AppHeader({
             </Link>
           )}
           {signedIn ? null : (
-            <Link href="/login" className="text-sm font-medium text-brand-link underline" data-testid="signin-cta">
+            <Link
+              href="/login"
+              className="pl-1 text-sm font-medium text-brand-link underline"
+              data-testid="signin-cta"
+            >
               Sign in
             </Link>
           )}
