@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { BookOpen, ChevronRight, MapPin, ShieldCheck, Store, Tag, Users } from "lucide-react";
 import { AppPage } from "@/components/app/AppPage";
 import { SavedSearchPanel } from "@/components/search/SavedSearchPanel";
-import { TrendingTopicsRail } from "@/components/search/TrendingTopicsRail";
+import { SearchFiltersBar } from "@/components/search/SearchFiltersBar";
 import { getSessionUser } from "@/lib/auth/session";
 import { parsePriceCents } from "@/lib/compose/validation";
 import {
   hasActiveFilters,
   listListedSpecies,
   listSavedSearches,
+  normalizeStateCode,
+  parseCoordinate,
+  parseRadiusMiles,
   search,
 } from "@/lib/search/queries";
 
@@ -18,21 +22,78 @@ function parseKind(raw?: string): ListingKind | undefined {
   return raw === "sale" || raw === "adoption" ? raw : undefined;
 }
 
-// R11: public search across people, brands, animals, listings (guest-allowed
-// per G1-A: discovery is open). V7-04 adds server-side listing filters that
-// live in the URL; V2-04 adds the saved-search panel below the form.
+const EXPLORE_DESTINATIONS = [
+  { href: "/market", key: "market", icon: Store },
+  { href: "/groups", key: "groups", icon: Users },
+  { href: "/guides", key: "guides", icon: BookOpen },
+  { href: "/market/offer", key: "offer", icon: Tag },
+] as const;
+
+// R11 + ADR 0004: unified public search and consolidated Explore hub.
+// /discover permanently redirects here, preserving all 4 destination cards
+// alongside trending topics, location/radius search, and health-clearance filters.
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; species?: string; kind?: string; minPrice?: string; maxPrice?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    species?: string;
+    kind?: string;
+    minPrice?: string;
+    maxPrice?: string;
+    stateCode?: string;
+    city?: string;
+    postalCode?: string;
+    radiusMiles?: string;
+    lat?: string;
+    lng?: string;
+    healthCleared?: string;
+  }>;
 }) {
-  const t = await getTranslations("search");
-  const { q, species, kind, minPrice, maxPrice } = await searchParams;
+  const [t, tNav] = await Promise.all([
+    getTranslations("search"),
+    getTranslations("nav"),
+  ]);
+  const {
+    q,
+    species,
+    kind,
+    minPrice,
+    maxPrice,
+    stateCode: rawStateCode,
+    city: rawCity,
+    postalCode: rawPostalCode,
+    radiusMiles: rawRadiusMiles,
+    lat: rawLat,
+    lng: rawLng,
+    healthCleared,
+  } = await searchParams;
+
   const query = q ?? "";
   const listingKind = parseKind(kind);
   const minPriceCents = minPrice ? (parsePriceCents(minPrice) ?? undefined) : undefined;
   const maxPriceCents = maxPrice ? (parsePriceCents(maxPrice) ?? undefined) : undefined;
-  const filters = { species: species?.trim() || undefined, listingKind, minPriceCents, maxPriceCents };
+  const stateCode = normalizeStateCode(rawStateCode);
+  const city = rawCity?.trim() || undefined;
+  const postalCode = rawPostalCode?.trim().toUpperCase() || undefined;
+  const radiusMiles = parseRadiusMiles(rawRadiusMiles);
+  const latitude = parseCoordinate(rawLat, "lat");
+  const longitude = parseCoordinate(rawLng, "lon");
+  const healthClearedOnly = healthCleared === "1" || healthCleared === "true";
+
+  const filters = {
+    species: species?.trim() || undefined,
+    listingKind,
+    minPriceCents,
+    maxPriceCents,
+    stateCode,
+    city,
+    postalCode,
+    latitude,
+    longitude,
+    radiusMiles,
+    healthClearedOnly,
+  };
   const filtersActive = hasActiveFilters(filters);
 
   const [results, viewer, speciesOptions] = await Promise.all([
@@ -55,79 +116,71 @@ export default async function SearchPage({
   if (listingKind) returnParams.set("kind", listingKind);
   if (minPrice) returnParams.set("minPrice", minPrice);
   if (maxPrice) returnParams.set("maxPrice", maxPrice);
+  if (stateCode) returnParams.set("stateCode", stateCode);
+  if (city) returnParams.set("city", city);
+  if (postalCode) returnParams.set("postalCode", postalCode);
+  if (radiusMiles != null) returnParams.set("radiusMiles", String(radiusMiles));
+  if (latitude != null) returnParams.set("lat", String(latitude));
+  if (longitude != null) returnParams.set("lng", String(longitude));
+  if (healthClearedOnly) returnParams.set("healthCleared", "1");
   const returnPath = `/search${returnParams.toString() ? `?${returnParams.toString()}` : ""}`;
 
   return (
     <AppPage>
-      <div className="px-3 pt-4">
-        <form action="/search" className="flex flex-wrap gap-2">
-          <input
-            type="search"
-            name="q"
-            defaultValue={query}
-            placeholder={t("placeholder")}
-            aria-label={t("placeholder")}
-            data-testid="search-input"
-            className="min-h-11 flex-1 basis-full rounded-xl border border-input bg-transparent px-3 text-sm"
-          />
-          <input
-            type="text"
-            name="species"
-            defaultValue={species ?? ""}
-            placeholder={t("filters.species")}
-            aria-label={t("filters.species")}
-            list="species-options"
-            data-testid="search-filter-species"
-            className="min-h-11 min-w-0 flex-1 rounded-xl border border-input bg-transparent px-3 text-sm"
-          />
-          <datalist id="species-options">
-            {speciesOptions.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
-          <select
-            name="kind"
-            defaultValue={listingKind ?? ""}
-            aria-label={t("filters.kind")}
-            data-testid="search-filter-kind"
-            className="min-h-11 rounded-xl border border-input bg-background px-3 text-sm"
-          >
-            <option value="">{t("filters.kindAny")}</option>
-            <option value="sale">{t("filters.kindSale")}</option>
-          </select>
-          <input
-            type="text"
-            inputMode="decimal"
-            name="minPrice"
-            defaultValue={minPrice ?? ""}
-            placeholder={t("filters.minPrice")}
-            aria-label={t("filters.minPrice")}
-            data-testid="search-filter-min-price"
-            className="min-h-11 w-24 rounded-xl border border-input bg-transparent px-3 text-sm"
-          />
-          <input
-            type="text"
-            inputMode="decimal"
-            name="maxPrice"
-            defaultValue={maxPrice ?? ""}
-            placeholder={t("filters.maxPrice")}
-            aria-label={t("filters.maxPrice")}
-            data-testid="search-filter-max-price"
-            className="min-h-11 w-24 rounded-xl border border-input bg-transparent px-3 text-sm"
-          />
-          <button
-            type="submit"
-            className="min-h-11 rounded-xl bg-primary/15 px-4 text-sm font-medium text-brand-link"
-            data-testid="search-submit"
-          >
-            {t("submit")}
-          </button>
-        </form>
+      <SearchFiltersBar
+        key={returnPath}
+        query={query}
+        species={species ?? ""}
+        kind={listingKind ?? ""}
+        minPrice={minPrice ?? ""}
+        maxPrice={maxPrice ?? ""}
+        stateCode={stateCode ?? ""}
+        city={city ?? ""}
+        radiusMiles={radiusMiles != null ? String(radiusMiles) : ""}
+        lat={latitude != null ? String(latitude) : ""}
+        lng={longitude != null ? String(longitude) : ""}
+        healthClearedOnly={healthClearedOnly}
+        speciesOptions={speciesOptions}
+        hasActiveFilters={filtersActive}
+        labels={{
+          placeholder: t("placeholder"),
+          submit: t("submit"),
+          species: t("filters.species"),
+          kind: t("filters.kind"),
+          kindAny: t("filters.kindAny"),
+          kindSale: t("filters.kindSale"),
+          kindAdoption: t("filters.kindAdoption"),
+          minPrice: t("filters.minPrice"),
+          maxPrice: t("filters.maxPrice"),
+        }}
+      />
 
-        <div className="mt-4">
-          <TrendingTopicsRail selectedTag={query.startsWith("#") ? query : undefined} />
+      <section className="px-3 pb-4" data-testid="discover-cards">
+        <p className="eyebrow mb-2">{tNav("discoverHub.eyebrow")}</p>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {EXPLORE_DESTINATIONS.map(({ href, key, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="premium-panel flex items-center gap-3 rounded-2xl p-3.5 transition hover:border-primary/40"
+              data-testid={`discover-card-${key}`}
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/15 text-brand-link">
+                <Icon className="size-4" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">
+                  {tNav(`discoverHub.${key}.label`)}
+                </span>
+                <span className="mt-0.5 block line-clamp-1 text-xs text-muted-foreground">
+                  {tNav(`discoverHub.${key}.description`)}
+                </span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+          ))}
         </div>
-      </div>
+      </section>
 
       <SavedSearchPanel
         viewerSignedIn={Boolean(viewer)}
@@ -157,13 +210,20 @@ export default async function SearchPage({
                 <li key={p.username}>
                   <Link
                     href={`/u/${p.username}`}
-                    className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/60 p-3"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/60 p-3"
                     data-testid="search-person"
                   >
-                    <span className="grid size-9 place-items-center rounded-full bg-primary/20 text-sm font-semibold text-brand-link">
-                      {(p.displayName ?? p.username).charAt(0).toUpperCase()}
-                    </span>
-                    <span className="text-sm font-medium">{p.displayName ?? p.username}</span>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/20 text-sm font-semibold text-brand-link">
+                        {(p.displayName ?? p.username).charAt(0).toUpperCase()}
+                      </span>
+                      <span className="truncate text-sm font-medium">{p.displayName ?? p.username}</span>
+                    </div>
+                    {(p.city || p.stateCode) && (
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {[p.city, p.stateCode].filter(Boolean).join(", ")}
+                      </span>
+                    )}
                   </Link>
                 </li>
               ))}
@@ -176,8 +236,17 @@ export default async function SearchPage({
             <ul className="flex flex-col gap-2">
               {results.brands.map((b) => (
                 <li key={b.slug}>
-                  <Link href={`/b/${b.slug}`} className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/60 p-3" data-testid="search-brand">
-                    <span className="text-sm font-medium">{b.name}</span>
+                  <Link
+                    href={`/b/${b.slug}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/60 p-3"
+                    data-testid="search-brand"
+                  >
+                    <span className="truncate text-sm font-medium">{b.name}</span>
+                    {(b.city || b.stateCode) && (
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {[b.city, b.stateCode].filter(Boolean).join(", ")}
+                      </span>
+                    )}
                   </Link>
                 </li>
               ))}
@@ -205,9 +274,35 @@ export default async function SearchPage({
               {results.listings.map((l) => (
                 <li key={l.id}>
                   <Link href={`/listing/${l.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/60 p-3" data-testid="search-listing">
-                    <span className="text-sm font-medium">{l.title}</span>
+                    <div className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{l.title}</span>
+                      {(l.city || l.stateCode || l.distanceMiles != null || l.hasHealthRecords) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          {(l.city || l.stateCode) && (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="size-3" aria-hidden />
+                              {[l.city, l.stateCode].filter(Boolean).join(", ")}
+                            </span>
+                          )}
+                          {l.distanceMiles != null && (
+                            <span>~{Math.round(l.distanceMiles)} mi</span>
+                          )}
+                          {l.vetAttested ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-secondary/15 px-2 py-0.5 text-micro font-medium text-secondary-foreground">
+                              <ShieldCheck className="size-3" aria-hidden />
+                              Vet-attested
+                            </span>
+                          ) : l.hasHealthRecords ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-micro font-medium text-brand-link">
+                              <ShieldCheck className="size-3" aria-hidden />
+                              Health records
+                            </span>
+                          ) : null}
+                        </div>
+                      )}
+                    </div>
                     {l.priceCents !== null && (
-                      <span className="text-sm text-muted-foreground">
+                      <span className="shrink-0 text-sm text-muted-foreground">
                         ${(l.priceCents / 100).toFixed(2)}
                       </span>
                     )}
@@ -237,21 +332,27 @@ export default async function SearchPage({
                           className="size-10 rounded-lg object-cover"
                         />
                       ) : (
-                        <span className="grid size-10 place-items-center rounded-lg bg-primary/20 text-xs font-semibold text-brand-link">
+                        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/20 text-xs font-semibold text-brand-link">
                           {(s.name || "S").charAt(0).toUpperCase()}
                         </span>
                       )}
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{s.name}</p>
-                        {s.category && (
-                          <p className="text-xs capitalize text-muted-foreground">
-                            {s.category.replace(/_/g, " ")}
-                          </p>
-                        )}
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          {s.category && (
+                            <span className="capitalize">{s.category.replace(/_/g, " ")}</span>
+                          )}
+                          {(s.city || s.stateCode) && (
+                            <span>{[s.city, s.stateCode].filter(Boolean).join(", ")}</span>
+                          )}
+                          {s.distanceMiles != null && (
+                            <span>~{Math.round(s.distanceMiles)} mi</span>
+                          )}
+                        </div>
                       </div>
                     </div>
                     {s.priceCents !== null && (
-                      <span className="text-sm font-medium text-muted-foreground">
+                      <span className="shrink-0 text-sm font-medium text-muted-foreground">
                         ${(s.priceCents / 100).toFixed(2)}
                       </span>
                     )}

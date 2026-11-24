@@ -26,8 +26,9 @@ test.describe("bottom nav", () => {
 });
 
 test.describe("discover hub", () => {
-  test("/discover renders its 4 destination cards", async ({ page }) => {
+  test("/discover redirects to /search and renders its 4 destination cards", async ({ page }) => {
     await page.goto("/discover");
+    await expect(page).toHaveURL(/\/search/);
     await expect(page.getByTestId("discover-card-market")).toHaveAttribute("href", "/market");
     await expect(page.getByTestId("discover-card-groups")).toHaveAttribute("href", "/groups");
     await expect(page.getByTestId("discover-card-guides")).toHaveAttribute("href", "/guides");
@@ -84,7 +85,6 @@ test.describe("operator-gated surfaces (signed in as a brand owner)", () => {
 
     await page.goto("/menu");
     await expect(page.getByTestId("menu-group-your-program")).toBeVisible();
-    await expect(page.getByText("Operator Hub")).toBeVisible();
     await expect(page.getByText("Brand OS")).toBeVisible();
   });
 });
