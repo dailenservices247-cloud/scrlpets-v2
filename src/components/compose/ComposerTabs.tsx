@@ -3,15 +3,21 @@ import { useMemo, useState } from "react";
 import {
   BadgeDollarSign,
   Building2,
+  Film,
   Megaphone,
   PenSquare,
+  Radio,
+  Scissors,
+  ShoppingBag,
   Store,
+  Tv,
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PostForm } from "./PostForm";
 import { ListingForm } from "./ListingForm";
+import { GoLiveForm } from "@/components/watch/GoLiveForm";
 import type { BrandAccess } from "@/lib/brands/queries";
 import type { MyGroup } from "@/lib/groups/queries";
 import { cn } from "@/lib/utils";
@@ -30,7 +36,7 @@ export type ComposerSubjects = {
   products: SubjectOption[];
 };
 
-type Mode = "post" | "listing";
+type Mode = "post" | "reel" | "long_video" | "live" | "listing";
 type PostingAs = "person" | "brand";
 type About = "none" | "product" | "brand" | "litter" | "service";
 
@@ -40,17 +46,20 @@ const modeOptions: {
   icon: typeof PenSquare;
 }[] = [
   { value: "post", label: "Post", icon: PenSquare },
+  { value: "reel", label: "Reel", icon: Film },
+  { value: "long_video", label: "Long Video", icon: Tv },
+  { value: "live", label: "Go Live", icon: Radio },
   { value: "listing", label: "Animal Listing", icon: BadgeDollarSign },
 ];
 
 function normalizeMode(raw: string | null): Mode {
   if (raw === "listing") return "listing";
+  if (raw === "reel") return "reel";
+  if (raw === "long_video" || raw === "video") return "long_video";
+  if (raw === "live" || raw === "stream") return "live";
   return "post";
 }
 
-// punch list A9: FB/IG-style quick post — type, photo, Post. The entity
-// hierarchy (posting-as, subject, planned modes) stays REAL underneath but
-// collapses to smart defaults behind "More options".
 export function ComposerTabs({
   userId,
   actorName,
@@ -120,11 +129,9 @@ export function ComposerTabs({
     setPostingAs(next);
   }
 
-  const liveModes = modeOptions;
-
   return (
     <div className="space-y-4 px-3 pb-24" data-testid="composer-alignment">
-      {/* Top Bar: Persona Switcher & Creation Modes */}
+      {/* Top Bar: Persona Switcher & Unified Creation Modes */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {brands.length > 0 ? (
           <div
@@ -162,7 +169,7 @@ export function ComposerTabs({
           </div>
         ) : (
           <div
-            className="flex items-center gap-2 text-xs font-semibold text-muted-foreground px-1"
+            className="flex items-center gap-2 px-1 text-xs font-semibold text-muted-foreground"
             data-testid="posting-as-selector"
           >
             <UserRound className="size-4 text-brand-link" />
@@ -170,29 +177,34 @@ export function ComposerTabs({
           </div>
         )}
 
-        {/* Primary Social Creation Modes: Post vs Animal Listing */}
+        {/* Unified Create Hub Modes */}
         <div
-          className="flex gap-1 rounded-full bg-muted/45 p-1"
+          className="flex flex-wrap gap-1 rounded-2xl bg-muted/45 p-1"
           role="group"
           aria-label="Create"
           data-testid="mode-selector"
         >
-          {liveModes.map((mode) => (
-            <button
-              key={mode.value}
-              type="button"
-              onClick={() => selectMode(mode.value)}
-              aria-pressed={tab === mode.value}
-              className={cn(
-                "min-h-9 rounded-full px-4 text-sm font-semibold transition",
-                tab === mode.value
-                  ? "bg-primary/20 text-brand-link shadow-xs"
-                  : "text-muted-foreground hover:bg-muted",
-              )}
-            >
-              {mode.label}
-            </button>
-          ))}
+          {modeOptions.map((mode) => {
+            const Icon = mode.icon;
+            return (
+              <button
+                key={mode.value}
+                type="button"
+                onClick={() => selectMode(mode.value)}
+                aria-pressed={tab === mode.value}
+                data-testid={`compose-mode-${mode.value}`}
+                className={cn(
+                  "inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition sm:text-sm",
+                  tab === mode.value
+                    ? "bg-primary/20 text-brand-link shadow-xs"
+                    : "text-muted-foreground hover:bg-muted",
+                )}
+              >
+                <Icon className="size-3.5 shrink-0" aria-hidden />
+                <span>{mode.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -207,7 +219,7 @@ export function ComposerTabs({
                 onChange={(e) => setSelectedBrandId(e.target.value || null)}
                 aria-label="Post as which brand"
                 data-testid="brand-select"
-                className="rounded-lg border border-input bg-card py-1 px-2.5 text-xs font-semibold text-foreground"
+                className="rounded-lg border border-input bg-card px-2.5 py-1 text-xs font-semibold text-foreground"
               >
                 {brands.map((b) => (
                   <option key={b.id} value={b.id} disabled={!b.canPostAs}>
@@ -229,7 +241,7 @@ export function ComposerTabs({
         </div>
       )}
 
-      {/* Optional Subject Tagging (Outside More Options) */}
+      {/* Optional Subject Tagging */}
       {(subjects.litters.length > 0 || subjects.services.length > 0) && (
         <div
           className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/20 px-3 py-2 text-xs"
@@ -246,7 +258,7 @@ export function ComposerTabs({
             className={cn(
               "rounded-lg px-2.5 py-1 font-medium transition",
               about === "none"
-                ? "bg-primary/20 text-brand-link font-semibold"
+                ? "bg-primary/20 font-semibold text-brand-link"
                 : "bg-muted/40 text-muted-foreground hover:bg-muted",
             )}
           >
@@ -264,7 +276,7 @@ export function ComposerTabs({
               className={cn(
                 "rounded-lg px-2.5 py-1 font-medium transition",
                 about === "litter"
-                  ? "bg-accent/20 text-accent font-semibold"
+                  ? "bg-accent/20 font-semibold text-accent"
                   : "bg-muted/40 text-muted-foreground hover:bg-muted",
               )}
             >
@@ -277,7 +289,7 @@ export function ComposerTabs({
               onChange={(e) => setAboutId(e.target.value || null)}
               aria-label="Which one"
               data-testid="subject-select"
-              className="rounded-lg border border-input bg-card py-1 px-2 text-xs font-semibold text-foreground"
+              className="rounded-lg border border-input bg-card px-2 py-1 text-xs font-semibold text-foreground"
             >
               <option value="">Select subject</option>
               {subjectPools[about].map((entity) => (
@@ -293,19 +305,28 @@ export function ComposerTabs({
         </div>
       )}
 
-      {/* The quick-post surface: form first. */}
+      {/* Primary Form Surface */}
       <section className="premium-panel rounded-2xl p-4">
-        {!brandReady && (tab === "post" || tab === "listing") && (
+        {!brandReady && (
           <p className="mb-3 text-sm text-destructive" data-testid="brand-not-ready">
             Choose a brand before publishing as a brand.
           </p>
         )}
-        {tab === "post" && (
+        {(tab === "post" || tab === "reel" || tab === "long_video") && (
           <PostForm
             userId={userId}
             creatures={creatures}
             attribution={attribution}
             groups={groups}
+            disabled={!brandReady}
+            initialMode={tab}
+            onSwitchToListing={() => selectMode("listing")}
+          />
+        )}
+        {tab === "live" && (
+          <GoLiveForm
+            creatures={creatures}
+            attribution={attribution}
             disabled={!brandReady}
           />
         )}
@@ -319,36 +340,52 @@ export function ComposerTabs({
         )}
       </section>
 
-      {/* Helpful context footer linking to Brand OS, Market & Ad Studio */}
-      <div className="rounded-2xl border border-border/60 bg-muted/20 p-4 text-center sm:text-left sm:flex sm:items-center sm:justify-between gap-4">
+      {/* Secondary Quick Links for Supplies, Services & Studio */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-0.5">
           <p className="text-xs font-semibold text-foreground">
-            Selling pet supplies, offering a service, or launching sponsored promo?
+            Selling supplies, offering a service, or launching a campaign?
           </p>
           <p className="text-micro text-muted-foreground">
-            Manage your commercial catalog, booking rates, and sponsored campaigns in Brand OS.
+            Jump directly to commercial stock, service packages, or promotions.
           </p>
         </div>
-        <div className="flex shrink-0 items-center justify-center gap-2 pt-2 sm:pt-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/brand-os?tab=inventory"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-input px-3 text-xs font-medium text-foreground transition hover:bg-muted/60"
+            data-testid="compose-quick-supplies"
+          >
+            <ShoppingBag className="size-3.5 text-brand-link" aria-hidden />
+            Sell Supplies
+          </Link>
+          <Link
+            href="/brand-os?tab=services"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-input px-3 text-xs font-medium text-foreground transition hover:bg-muted/60"
+            data-testid="compose-quick-services"
+          >
+            <Scissors className="size-3.5 text-brand-link" aria-hidden />
+            Offer Service
+          </Link>
           <Link
             href="/brand-os?tab=promotions"
             className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-input px-3 text-xs font-medium text-foreground transition hover:bg-muted/60"
           >
-            <Megaphone className="size-3.5 text-accent" />
+            <Megaphone className="size-3.5 text-accent" aria-hidden />
             Ad Studio
           </Link>
           <Link
             href="/brand-os"
             className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-input px-3 text-xs font-medium text-foreground transition hover:bg-muted/60"
           >
-            <Building2 className="size-3.5 text-muted-foreground" />
+            <Building2 className="size-3.5 text-muted-foreground" aria-hidden />
             Brand OS
           </Link>
           <Link
             href="/market/offer"
             className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-primary/15 px-3 text-xs font-semibold text-brand-link transition hover:bg-primary/25"
           >
-            <Store className="size-3.5" />
+            <Store className="size-3.5" aria-hidden />
             Marketplace
           </Link>
         </div>

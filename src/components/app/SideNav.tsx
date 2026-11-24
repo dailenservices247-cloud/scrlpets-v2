@@ -13,19 +13,20 @@ import {
   PawPrint,
   Plus,
   Search,
+  ShoppingBag,
   Store,
+  Tv,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// F7 / punch list A21: on desktop the web app uses a left sidebar nav (like
-// Facebook web) instead of a phone-style bottom bar. Mobile keeps BottomNav.
+// F7 / ADR 0004: consolidated desktop sidebar navigation.
 const items = [
   { href: "/", label: "Feed", icon: Home, match: (p: string) => p === "/" },
+  { href: "/watch", label: "Watch", icon: Tv, match: (p: string) => p.startsWith("/watch") },
   { href: "/search", label: "Search", icon: Search, match: (p: string) => p.startsWith("/search") },
   { href: "/notifications", label: "Notifications", icon: Bell, match: (p: string) => p.startsWith("/notifications") },
-  // Mirrors the bottom nav's slot 2 — desktop and mobile must not disagree
-  // about what the second destination is, in label OR icon.
   { href: "/market", label: "Market", icon: Store, match: (p: string) => p.startsWith("/market") },
+  { href: "/cart", label: "Cart", icon: ShoppingBag, match: (p: string) => p.startsWith("/cart") },
   { href: "/messages", label: "Messages", icon: MessageCircle, match: (p: string) => p.startsWith("/messages") },
   { href: "/menu", label: "Menu", icon: Menu, match: (p: string) => p === "/menu" },
 ];
@@ -51,11 +52,18 @@ export function SideNav({
       {items.map((item) => {
         const Icon = item.icon;
         const active = item.match(pathname);
+        const testId =
+          item.href === "/watch"
+            ? "side-nav-watch"
+            : item.href === "/cart"
+              ? "side-nav-cart"
+              : undefined;
         return (
           <Link
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
+            data-testid={testId}
             className={cn(
               "flex min-h-11 items-center justify-between rounded-xl px-3 text-ui font-medium transition",
               active ? "bg-primary/15 text-brand-link" : "text-muted-foreground hover:bg-muted/60",
@@ -67,7 +75,7 @@ export function SideNav({
             </div>
             {item.href === "/notifications" && unreadCount > 0 && (
               <span
-                className="grid min-w-5 h-5 place-items-center rounded-full bg-primary px-1.5 text-micro font-bold text-primary-foreground"
+                className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-micro font-bold text-primary-foreground"
                 data-testid="side-nav-notifications-badge"
               >
                 {unreadCount > 9 ? "9+" : unreadCount}
@@ -75,7 +83,7 @@ export function SideNav({
             )}
             {item.href === "/messages" && unreadMessages > 0 && (
               <span
-                className="grid min-w-5 h-5 place-items-center rounded-full bg-primary px-1.5 text-micro font-bold text-primary-foreground"
+                className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-micro font-bold text-primary-foreground"
                 data-testid="side-nav-messages-badge"
               >
                 {unreadMessages > 9 ? "9+" : unreadMessages}
