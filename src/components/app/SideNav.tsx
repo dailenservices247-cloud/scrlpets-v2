@@ -34,9 +34,11 @@ const items = [
 export function SideNav({
   unreadCount = 0,
   unreadMessages = 0,
+  cartCount = 0,
 }: {
   unreadCount?: number;
   unreadMessages?: number;
+  cartCount?: number;
 }) {
   const pathname = usePathname();
   return (
@@ -79,6 +81,14 @@ export function SideNav({
                 data-testid="side-nav-notifications-badge"
               >
                 {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+            {item.href === "/cart" && cartCount > 0 && (
+              <span
+                className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-micro font-bold text-primary-foreground"
+                data-testid="side-nav-cart-badge"
+              >
+                {cartCount > 9 ? "9+" : cartCount}
               </span>
             )}
             {item.href === "/messages" && unreadMessages > 0 && (

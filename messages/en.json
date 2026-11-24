@@ -559,11 +559,13 @@
       "check_new_email": "Check the new address for a confirmation link.",
       "password_updated": "Password updated.",
       "exported": "Download started.",
-      "deletion_requested": "Deletion requested. We will confirm by email."
+      "deletion_requested": "Deletion requested. We will confirm by email.",
+      "account_deleted": "Your account has been permanently deleted."
     },
     "error": {
       "generic": "That did not work. Try again.",
-      "secondFactorRequired": "Enter your two-factor code first, then try again."
+      "secondFactorRequired": "Enter your two-factor code first, then try again.",
+      "activeOrdersExist": "Resolve or cancel active held-payment orders before deleting your account."
     },
     "mfaTitle": "Two-factor authentication",
     "mfaBody": "An authenticator app code, in addition to your password.",

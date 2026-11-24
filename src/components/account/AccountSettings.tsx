@@ -31,9 +31,11 @@ export function AccountSettings({ currentEmail }: { currentEmail: string }) {
     else
       setError(
         t(
-          authErrorKey(result.error ?? "") === "second_factor_required"
-            ? "error.secondFactorRequired"
-            : "error.generic",
+          result.error === "active_orders_exist"
+            ? "error.activeOrdersExist"
+            : authErrorKey(result.error ?? "") === "second_factor_required"
+              ? "error.secondFactorRequired"
+              : "error.generic",
         ),
       );
   }

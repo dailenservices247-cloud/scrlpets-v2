@@ -559,11 +559,13 @@
       "check_new_email": "Revisa el nuevo correo para el enlace de confirmación.",
       "password_updated": "Contraseña actualizada.",
       "exported": "Descarga iniciada.",
-      "deletion_requested": "Eliminación solicitada. Te confirmaremos por correo."
+      "deletion_requested": "Eliminación solicitada. Te confirmaremos por correo.",
+      "account_deleted": "Tu cuenta ha sido eliminada de forma permanente."
     },
     "error": {
       "generic": "No funcionó. Inténtalo de nuevo.",
-      "secondFactorRequired": "Primero ingresa tu código de verificación en dos pasos y luego inténtalo de nuevo."
+      "secondFactorRequired": "Primero ingresa tu código de verificación en dos pasos y luego inténtalo de nuevo.",
+      "activeOrdersExist": "Resuelve o cancela tus pedidos activos con pago retenido antes de eliminar tu cuenta."
     },
     "mfaTitle": "Verificación en dos pasos",
     "mfaBody": "Un código de tu app de autenticación, además de tu contraseña.",

@@ -40,6 +40,7 @@ import { SellerListingsPanel } from "@/components/brand/SellerListingsPanel";
 import { ReadinessPanel } from "@/components/brand/ReadinessPanel";
 import { BreederStatsPanel } from "@/components/brand/BreederStatsPanel";
 import { ServicesManagerPanel } from "@/components/brand/ServicesManagerPanel";
+import { BookingsManagerPanel } from "@/components/services/BookingsManagerPanel";
 import { BrandKitPanel } from "@/components/brand/BrandKitPanel";
 import { CatalogImportPanel } from "@/components/brand/CatalogImportPanel";
 import { LittersManagerPanel } from "@/components/brand/LittersManagerPanel";
@@ -47,6 +48,7 @@ import { BrandOrdersPanel } from "@/components/brand/BrandOrdersPanel";
 import { PromotionsManagerPanel } from "@/components/brand/PromotionsManagerPanel";
 import { getBrandKit, getBrandGallery } from "@/lib/brand-kit/queries";
 import { listMyServices } from "@/lib/services/queries";
+import { listMyServiceBookings } from "@/lib/services/booking-queries";
 import { listMyLitters } from "@/lib/litters/queries";
 import { getMyOrders } from "@/lib/orders/queries";
 import { listMyPromos } from "@/lib/promotions/queries";
@@ -262,11 +264,12 @@ export default async function BrandOSPage({
 
   // R16: the operating modules are scoped to the OPERATOR, not the brand —
   // animals belong to a profile. A solo breeder with no brand still needs them.
-  const [roster, sellerListings, myServices, myLitters, myOrders, myPromos, hubSummary] =
+  const [roster, sellerListings, myServices, myBookings, myLitters, myOrders, myPromos, hubSummary] =
     await Promise.all([
       getRoster(user.id),
       getSellerListings(user.id),
       listMyServices(user.id),
+      listMyServiceBookings(user.id),
       listMyLitters(user.id),
       getMyOrders(),
       listMyPromos(user.id),
@@ -436,6 +439,9 @@ export default async function BrandOSPage({
         </section>
         <section className="px-3 py-3">
           <ServicesManagerPanel services={myServices} brands={[]} userId={user.id} />
+        </section>
+        <section className="px-3 py-3">
+          <BookingsManagerPanel bookings={myBookings} viewerId={user.id} />
         </section>
       </AppPage>
     );
@@ -621,9 +627,14 @@ export default async function BrandOSPage({
       )}
 
       {(activeTab === "all" || activeTab === "services") && canServices && (
-        <section className="px-3 py-3">
-          <ServicesManagerPanel services={myServices} brands={attachableBrands} userId={user.id} />
-        </section>
+        <>
+          <section className="px-3 py-3">
+            <ServicesManagerPanel services={myServices} brands={attachableBrands} userId={user.id} />
+          </section>
+          <section className="px-3 py-3">
+            <BookingsManagerPanel bookings={myBookings} viewerId={user.id} />
+          </section>
+        </>
       )}
 
       {(activeTab === "all" || activeTab === "promotions") && (

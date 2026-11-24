@@ -6,10 +6,12 @@ import { Wordmark } from "@/components/brand/Wordmark";
 export function AppHeader({
   signedIn,
   unreadCount = 0,
+  cartCount = 0,
   children,
 }: {
   signedIn: boolean;
   unreadCount?: number;
+  cartCount?: number;
   children?: ReactNode;
 }) {
   return (
@@ -37,11 +39,19 @@ export function AppHeader({
           </Link>
           <Link
             href="/cart"
-            className="grid size-9 place-items-center rounded-full border border-border/80 bg-muted/45 text-muted-foreground transition hover:text-foreground lg:hidden"
-            aria-label="Cart"
+            className="relative grid size-9 place-items-center rounded-full border border-border/80 bg-muted/45 text-muted-foreground transition hover:text-foreground lg:hidden"
+            aria-label={cartCount > 0 ? `Cart (${cartCount} items)` : "Cart"}
             data-testid="header-cart"
           >
             <ShoppingBag className="size-4" aria-hidden />
+            {cartCount > 0 && (
+              <span
+                className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-micro font-semibold text-primary-foreground"
+                data-testid="header-cart-badge"
+              >
+                {cartCount > 9 ? "9+" : cartCount}
+              </span>
+            )}
           </Link>
           <Link
             href="/search"

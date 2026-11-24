@@ -9,6 +9,7 @@ import { NotificationAnnouncer } from "@/components/notifications/NotificationAn
 import { getSessionUser } from "@/lib/auth/session";
 import { getUnreadCount } from "@/lib/notifications/queries";
 import { getUnreadConversationCount } from "@/lib/messaging/queries";
+import { getCartItemCount } from "@/lib/cart/queries";
 
 // F7: responsive web shell. Desktop (lg+) = left SideNav + centered readable
 // content column (or expanded wide shell for /market, /watch, /settings, /brand-os);
@@ -28,9 +29,10 @@ export async function AppPage({
 }) {
   // Only read for the chrome that displays it — a full-screen task pays nothing.
   const user = showBottomNav ? await getSessionUser() : null;
-  const [unreadCount, unreadMessages] = await Promise.all([
+  const [unreadCount, unreadMessages, cartCount] = await Promise.all([
     user ? getUnreadCount() : 0,
     user ? getUnreadConversationCount(user.id) : 0,
+    user ? getCartItemCount() : 0,
   ]);
   return (
     <div
@@ -39,7 +41,13 @@ export async function AppPage({
         wide ? "lg:max-w-7xl" : "max-w-[1440px] xl:max-w-[1536px] 2xl:max-w-[1680px]",
       )}
     >
-      {showBottomNav && <SideNav unreadCount={unreadCount} unreadMessages={unreadMessages} />}
+      {showBottomNav && (
+        <SideNav
+          unreadCount={unreadCount}
+          unreadMessages={unreadMessages}
+          cartCount={cartCount}
+        />
+      )}
       {/* Header, content and footer stack in one column so the header is a
           sibling of <main> — a <header> nested inside main is not a banner
           landmark, and `app-shell` stays scoped to the page's own content. */}
@@ -50,7 +58,11 @@ export async function AppPage({
         )}
       >
         {showBottomNav && (
-          <AppHeader signedIn={Boolean(user)} unreadCount={unreadCount}>
+          <AppHeader
+            signedIn={Boolean(user)}
+            unreadCount={unreadCount}
+            cartCount={cartCount}
+          >
             {header}
           </AppHeader>
         )}
