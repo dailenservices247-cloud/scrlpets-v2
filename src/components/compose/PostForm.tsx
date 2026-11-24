@@ -3,11 +3,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createPost, editPost } from "@/lib/compose/actions";
+import { createVideoPost } from "@/lib/watch/actions";
 import { applyAttribution } from "./attribution";
 import type { ComposeAttribution } from "./ComposerTabs";
 import { MediaInput } from "./MediaInput";
 import { isVideoUrl } from "@/lib/media/media-kind";
-import { isEmbedUrl, parseEmbedUrl } from "@/lib/media/embeds";
+import { isEmbedUrl, parseEmbedUrl, resolveMediaProvider } from "@/lib/media/embeds";
 import { EmbedPlayer } from "@/components/feed/EmbedPlayer";
 import { CreaturePicker } from "./CreaturePicker";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ type PostFormProps =
       attribution: ComposeAttribution;
       groups?: MyGroup[];
       disabled?: boolean;
+      initialMode?: "post" | "reel" | "long_video";
       onSwitchToListing?: () => void;
       edit?: never;
     }
@@ -49,6 +51,7 @@ type PostFormProps =
       attribution?: never;
       groups?: never;
       disabled?: never;
+      initialMode?: never;
       onSwitchToListing?: never;
     };
 
@@ -59,6 +62,7 @@ export function PostForm(props: PostFormProps) {
   const attribution = props.attribution;
   const groups = props.groups ?? [];
   const disabled = props.disabled ?? false;
+  const initialMode = props.initialMode ?? "post";
   const isEditing = Boolean(edit);
   const t = useTranslations("compose");
   const tc = useTranslations("content");
@@ -66,8 +70,22 @@ export function PostForm(props: PostFormProps) {
   const [body, setBody] = useState(edit?.body ?? "");
   const [mediaUrl, setMediaUrl] = useState<string | null>(edit?.mediaUrl ?? null);
   // F4: a video upload or social embed turns the post into a reel or long video.
-  const [videoKind, setVideoKind] = useState<"reel" | "long_video">("reel");
-  const [mediaMode, setMediaMode] = useState<"upload" | "link">("upload");
+  const [videoKind, setVideoKind] = useState<"reel" | "long_video">(
+    initialMode === "long_video" ? "long_video" : "reel",
+  );
+  const [mediaMode, setMediaMode] = useState<"upload" | "link">(
+    initialMode === "long_video" ? "link" : "upload",
+  );
+  const [thumbnailUrl, setThumbnailUrl] = useState("");
+  const [durationSeconds, setDurationSeconds] = useState("");
+  const [prevInitialMode, setPrevInitialMode] = useState(initialMode);
+
+  if (initialMode !== prevInitialMode) {
+    setPrevInitialMode(initialMode);
+    if (initialMode === "reel" || initialMode === "long_video") {
+      setVideoKind(initialMode);
+    }
+  }
   const [socialLinkInput, setSocialLinkInput] = useState("");
   const [socialLinkError, setSocialLinkError] = useState<string | null>(null);
   const [syndicate, setSyndicate] = useState(false);
@@ -151,42 +169,90 @@ export function PostForm(props: PostFormProps) {
       finalBody = finalBody.trim() ? `${finalBody}\n\n${summary}` : summary;
     }
 
+    const isVideoMode =
+      !edit &&
+      (initialMode === "reel" ||
+        initialMode === "long_video" ||
+        isVideoUrl(mediaUrl) ||
+        isEmbedUrl(mediaUrl));
+
     const fd = new FormData();
     fd.set("body", finalBody);
     fd.set("mediaUrl", mediaUrl ?? "");
-    if (!edit && (isVideoUrl(mediaUrl) || isEmbedUrl(mediaUrl))) {
+    if (isVideoMode) {
       fd.set("contentType", videoKind);
+      const resolvedProvider = resolveMediaProvider({
+        mediaUrl,
+        externalVideoUrl: isEmbedUrl(mediaUrl) ? mediaUrl : null,
+      });
+      fd.set("mediaProvider", resolvedProvider);
+      if (isEmbedUrl(mediaUrl) && mediaUrl) {
+        fd.set("externalVideoUrl", mediaUrl);
+      }
+      if (thumbnailUrl.trim()) fd.set("thumbnailUrl", thumbnailUrl.trim());
+      if (durationSeconds.trim()) fd.set("durationSeconds", durationSeconds.trim());
     }
     if (syndicate) {
       fd.set("syndicate", "true");
       fd.set("syndicatePlatforms", platforms.join(","));
     }
-    let res;
     if (edit) {
-      res = await editPost(edit.id, fd);
-    } else {
-      if (creatureId) fd.set("creatureId", creatureId);
-      if (chosenGroup) fd.set("groupId", chosenGroup.id);
-      applyAttribution(fd, attribution!);
-      res = await createPost(fd);
-    }
-    setBusy(false);
-    if (!res.ok) {
-      setErr(t("errorRequired"));
-      return;
-    }
-    if (edit) {
+      const res = await editPost(edit.id, fd);
+      setBusy(false);
+      if (!res.ok) {
+        setErr(t("errorRequired"));
+        return;
+      }
       capture("content_edited", { content_type: "post", has_media: !!mediaUrl });
       router.push(edit.returnPath);
-    } else {
+      return;
+    }
+
+    if (creatureId) fd.set("creatureId", creatureId);
+    if (chosenGroup) fd.set("groupId", chosenGroup.id);
+    applyAttribution(fd, attribution!);
+
+    if (isVideoMode) {
+      const vRes = await createVideoPost(fd);
+      setBusy(false);
+      if (!vRes.ok) {
+        if (vRes.error === "video_required") {
+          setErr("Upload a video file or paste a valid YouTube, Instagram, Facebook, TikTok, or Twitch link.");
+        } else if (vRes.error === "invalid_embed_url") {
+          setErr("Please enter a valid YouTube, Instagram, Facebook, TikTok, or Twitch link.");
+        } else {
+          setErr(t("errorRequired"));
+        }
+        return;
+      }
       capture("post_created", {
         has_media: !!mediaUrl,
         has_creature: !!creatureId,
         in_group: !!chosenGroup,
       });
-      // A group post lives on the group timeline — land where it landed.
-      router.push(chosenGroup ? `/groups/${chosenGroup.slug}` : "/");
+      if (initialMode === "reel") {
+        router.push(`/watch/reel/${vRes.id}`);
+      } else if (initialMode === "long_video") {
+        router.push(`/watch/${vRes.id}`);
+      } else {
+        router.push(chosenGroup ? `/groups/${chosenGroup.slug}` : "/");
+      }
+      return;
     }
+
+    const res = await createPost(fd);
+    setBusy(false);
+    if (!res.ok) {
+      setErr(t("errorRequired"));
+      return;
+    }
+    capture("post_created", {
+      has_media: !!mediaUrl,
+      has_creature: !!creatureId,
+      in_group: !!chosenGroup,
+    });
+    // A group post lives on the group timeline — land where it landed.
+    router.push(chosenGroup ? `/groups/${chosenGroup.slug}` : "/");
     // Same race as ListingForm: a refresh in the same tick as a push cancels the
     // navigation, leaving the form up with the save already written. It has not
     // bitten here yet because these targets render fast, which is exactly why it
@@ -594,39 +660,73 @@ export function PostForm(props: PostFormProps) {
         <MediaInput userId={userId} onUploaded={(url) => setMediaUrl(url)} />
       )}
 
-      {!isEditing && (isVideoUrl(mediaUrl) || isEmbedUrl(mediaUrl)) && (
-        <div className="flex flex-col gap-1.5 self-start">
-          <p className="text-micro font-medium text-muted-foreground">Select Format:</p>
-          <div className="flex gap-1 rounded-full bg-muted/45 p-1" role="group" aria-label={t("videoKindLabel")}>
-            <button
-              key="reel"
-              type="button"
-              onClick={() => setVideoKind("reel")}
-              aria-pressed={videoKind === "reel"}
-              data-testid="video-kind-reel"
-              className={
-                "min-h-9 rounded-full px-4 text-xs font-semibold transition " +
-                (videoKind === "reel" ? "bg-primary/15 text-brand-link" : "text-muted-foreground hover:bg-muted")
-              }
-            >
-              Reel / Short (Vertical)
-            </button>
-            <button
-              key="long_video"
-              type="button"
-              onClick={() => setVideoKind("long_video")}
-              aria-pressed={videoKind === "long_video"}
-              data-testid="video-kind-long_video"
-              className={
-                "min-h-9 rounded-full px-4 text-xs font-semibold transition " +
-                (videoKind === "long_video" ? "bg-primary/15 text-brand-link" : "text-muted-foreground hover:bg-muted")
-              }
-            >
-              Full Video / Stream (16:9)
-            </button>
+      {!isEditing &&
+        (initialMode === "reel" ||
+          initialMode === "long_video" ||
+          isVideoUrl(mediaUrl) ||
+          isEmbedUrl(mediaUrl)) && (
+          <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/15 p-3">
+            <div className="flex flex-col gap-1.5 self-start">
+              <p className="text-micro font-medium text-muted-foreground">Select Format:</p>
+              <div className="flex gap-1 rounded-full bg-muted/45 p-1" role="group" aria-label={t("videoKindLabel")}>
+                <button
+                  key="reel"
+                  type="button"
+                  onClick={() => setVideoKind("reel")}
+                  aria-pressed={videoKind === "reel"}
+                  data-testid="video-kind-reel"
+                  className={
+                    "min-h-9 rounded-full px-4 text-xs font-semibold transition " +
+                    (videoKind === "reel" ? "bg-primary/15 text-brand-link" : "text-muted-foreground hover:bg-muted")
+                  }
+                >
+                  Reel / Short (Vertical)
+                </button>
+                <button
+                  key="long_video"
+                  type="button"
+                  onClick={() => setVideoKind("long_video")}
+                  aria-pressed={videoKind === "long_video"}
+                  data-testid="video-kind-long_video"
+                  className={
+                    "min-h-9 rounded-full px-4 text-xs font-semibold transition " +
+                    (videoKind === "long_video" ? "bg-primary/15 text-brand-link" : "text-muted-foreground hover:bg-muted")
+                  }
+                >
+                  Full Video / Stream (16:9)
+                </button>
+              </div>
+            </div>
+            {(initialMode === "reel" || initialMode === "long_video") && (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-micro font-medium text-muted-foreground">
+                  Thumbnail URL (optional)
+                  <input
+                    type="url"
+                    placeholder="https://..."
+                    value={thumbnailUrl}
+                    onChange={(e) => setThumbnailUrl(e.target.value)}
+                    data-testid="video-thumbnail-input"
+                    className="min-h-9 rounded-lg border border-input bg-transparent px-2.5 text-xs text-foreground"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-micro font-medium text-muted-foreground">
+                  Duration in seconds (optional)
+                  <input
+                    type="number"
+                    min={1}
+                    max={86400}
+                    placeholder="e.g. 180"
+                    value={durationSeconds}
+                    onChange={(e) => setDurationSeconds(e.target.value)}
+                    data-testid="video-duration-input"
+                    className="min-h-9 rounded-lg border border-input bg-transparent px-2.5 text-xs text-foreground"
+                  />
+                </label>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
       {!isEditing && (
         <CreaturePicker creatures={creatures} value={creatureId} onChange={setCreatureId} />
       )}

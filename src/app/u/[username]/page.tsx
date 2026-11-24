@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Film, Play, Tv } from "lucide-react";
 import { currentUsernameFor } from "@/lib/profiles/queries";
 import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth/session";
@@ -24,6 +25,10 @@ import { listProfileProducts, listRecommendationsForSubject } from "@/lib/shop/q
 import { ProductCard } from "@/components/shop/ProductCard";
 import type { PhotoAlbum, PhotoItem } from "@/components/profile/PhotoGalleryModal";
 import { ProfilePhotosTab, type InstagramStylePhotoItem } from "@/components/profile/ProfilePhotosTab";
+import { listProfileVideosAndStreams } from "@/lib/watch/queries";
+import { LiveStreamCard } from "@/components/watch/LiveStreamCard";
+import { formatDurationSeconds, parseEmbedUrl } from "@/lib/media/embeds";
+import { isVideoUrl } from "@/lib/media/media-kind";
 
 export const dynamic = "force-dynamic";
 
@@ -64,10 +69,11 @@ export default async function ProfilePage({
     notFound();
   }
   const user = await getSessionUser();
-  const active = tab === "pets" || tab === "about" || tab === "photos" ? tab : "posts";
+  const active =
+    tab === "pets" || tab === "about" || tab === "photos" || tab === "videos" ? tab : "posts";
   // Counts come from the SAME reads the list pages render, so tapping a count
   // can never land on a different number of people than the count promised.
-  const [creatures, profileFeed, followers, following, reviews, services, products, recommendations] =
+  const [creatures, profileFeed, followers, following, reviews, services, products, recommendations, profileMedia] =
     await Promise.all([
       getCreaturesByOwner(profile.id),
       getProfileFeed(profile.id),
@@ -77,6 +83,7 @@ export default async function ProfilePage({
       listProfileServices(profile.id),
       listProfileProducts(profile.id),
       listRecommendationsForSubject({ recommenderId: profile.id }),
+      listProfileVideosAndStreams(profile.id),
     ]);
   const followCounts = { followers: followers.length, following: following.length };
   const [viewerFollowing, viewerBlocked] =
@@ -201,8 +208,26 @@ export default async function ProfilePage({
           metrics={metrics}
           albums={userAlbums}
         />
-        <div className="px-3 pt-3">
-          <ProfileTabs />
+        <div className="flex flex-col gap-2 px-3 pt-3 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <ProfileTabs />
+          </div>
+          <Link
+            href={`/u/${profile.username}?tab=videos`}
+            aria-current={active === "videos" ? "page" : undefined}
+            data-testid="ptab-videos"
+            className={
+              active === "videos"
+                ? "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-primary bg-primary/15 px-4 text-sm font-semibold text-brand-link"
+                : "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-muted/60 px-4 text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            }
+          >
+            <Tv className="size-4" aria-hidden />
+            <span>Videos</span>
+            <span className="rounded-full bg-background/70 px-1.5 py-0.5 font-mono text-micro">
+              {profileMedia.videos.length + profileMedia.streams.length}
+            </span>
+          </Link>
         </div>
       </div>
 
@@ -344,6 +369,117 @@ export default async function ProfilePage({
             displayName={profile.displayName}
           />
         </div>
+      )}
+
+      {active === "videos" && (
+        <section className="space-y-4 p-3" data-testid="profile-videos-section">
+          {profileMedia.streams.length > 0 && (
+            <div className="space-y-2.5">
+              <h2 className="text-sm font-semibold text-foreground">Live &amp; Scheduled Streams</h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {profileMedia.streams.map((stream) => (
+                  <LiveStreamCard key={stream.id} stream={stream} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {profileMedia.videos.filter((v) => v.type === "long_video").length > 0 && (
+            <div className="space-y-2.5">
+              <h2 className="text-sm font-semibold text-foreground">Videos</h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {profileMedia.videos
+                  .filter((v) => v.type === "long_video")
+                  .map((video) => {
+                    const embedInfo = parseEmbedUrl(video.externalVideoUrl || video.mediaUrl);
+                    const thumb = video.thumbnailUrl ?? embedInfo?.thumbnailUrl ?? null;
+                    const dur = formatDurationSeconds(video.durationSeconds);
+                    return (
+                      <Link
+                        key={video.id}
+                        href={`/watch/${video.id}`}
+                        className="group overflow-hidden rounded-2xl border border-border/80 bg-card/70 transition hover:border-primary/50"
+                      >
+                        <div className="relative aspect-video w-full overflow-hidden bg-black/90">
+                          {thumb ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={thumb} alt="" className="size-full object-cover" />
+                          ) : isVideoUrl(video.mediaUrl) ? (
+                            <video src={video.mediaUrl!} muted playsInline preload="metadata" className="size-full object-cover" />
+                          ) : (
+                            <div className="grid size-full place-items-center">
+                              <Play className="size-7 text-white/70" aria-hidden />
+                            </div>
+                          )}
+                          {dur && (
+                            <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-micro text-white">
+                              {dur}
+                            </span>
+                          )}
+                        </div>
+                        <div className="p-3">
+                          <p className="line-clamp-2 text-sm font-semibold text-foreground group-hover:text-brand-link">
+                            {video.title || "Untitled Video"}
+                          </p>
+                        </div>
+                      </Link>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          {profileMedia.videos.filter((v) => v.type === "reel").length > 0 && (
+            <div className="space-y-2.5">
+              <h2 className="text-sm font-semibold text-foreground">Reels</h2>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {profileMedia.videos
+                  .filter((v) => v.type === "reel")
+                  .map((reel) => {
+                    const embedInfo = parseEmbedUrl(reel.externalVideoUrl || reel.mediaUrl);
+                    const thumb = reel.thumbnailUrl ?? embedInfo?.thumbnailUrl ?? null;
+                    return (
+                      <Link
+                        key={reel.id}
+                        href={`/watch/reel/${reel.id}`}
+                        className="group relative aspect-[9/16] overflow-hidden rounded-2xl border border-border/80 bg-black/90 transition hover:border-primary/50"
+                      >
+                        {thumb ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={thumb} alt="" className="size-full object-cover" />
+                        ) : isVideoUrl(reel.mediaUrl) ? (
+                          <video src={reel.mediaUrl!} muted playsInline preload="metadata" className="size-full object-cover" />
+                        ) : (
+                          <div className="grid size-full place-items-center">
+                            <Film className="size-7 text-white/70" aria-hidden />
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                        <p className="absolute inset-x-0 bottom-0 line-clamp-2 p-2.5 text-xs font-semibold text-white">
+                          {reel.title || "Untitled Reel"}
+                        </p>
+                      </Link>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          {profileMedia.videos.length === 0 && profileMedia.streams.length === 0 && (
+            <div className="premium-panel rounded-2xl p-6 text-center">
+              <Tv className="mx-auto size-8 text-muted-foreground/50" aria-hidden />
+              <p className="mt-2 text-sm font-medium text-foreground">No videos or streams yet</p>
+              {user?.id === profile.id && (
+                <Link
+                  href="/compose?mode=long_video"
+                  className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-primary/15 px-4 text-xs font-semibold text-brand-link hover:bg-primary/25"
+                >
+                  Publish a video or reel
+                </Link>
+              )}
+            </div>
+          )}
+        </section>
       )}
 
       {active === "about" && (

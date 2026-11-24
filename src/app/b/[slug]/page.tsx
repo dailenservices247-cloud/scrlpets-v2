@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
+import { Film, Play, ShieldCheck, Tv } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { AppPage } from "@/components/app/AppPage";
 import { FeedList } from "@/components/feed/FeedList";
@@ -24,6 +24,10 @@ import { getProfileById } from "@/lib/profiles/queries";
 import { getBrandKit, getBrandGallery } from "@/lib/brand-kit/queries";
 import type { FeedItem } from "@/lib/feed/types";
 import type { PhotoAlbum, PhotoItem } from "@/components/profile/PhotoGalleryModal";
+import { listBrandVideosAndStreams } from "@/lib/watch/queries";
+import { LiveStreamCard } from "@/components/watch/LiveStreamCard";
+import { formatDurationSeconds, parseEmbedUrl } from "@/lib/media/embeds";
+import { isVideoUrl } from "@/lib/media/media-kind";
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +40,8 @@ function typeLabel(value: string): string {
   return BRAND_TYPE_OPTIONS.find((o) => o.value === value)?.label ?? "Brand";
 }
 
-type BrandTab = "posts" | "animals" | "catalog" | "about";
-const VALID_TABS: readonly BrandTab[] = ["posts", "animals", "catalog", "about"];
+type BrandTab = "posts" | "videos" | "animals" | "catalog" | "about";
+const VALID_TABS: readonly BrandTab[] = ["posts", "videos", "animals", "catalog", "about"];
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -67,7 +71,7 @@ export default async function BrandPage({
   if (!brand) notFound();
 
   const user = await getSessionUser();
-  const [owner, feed, role, products, kit, gallery, team, creatures, litters, services, alumni] =
+  const [owner, feed, role, products, kit, gallery, team, creatures, litters, services, alumni, brandMedia] =
     await Promise.all([
       getProfileById(brand.ownerId),
       getBrandFeed(brand.id),
@@ -80,6 +84,7 @@ export default async function BrandPage({
       listBrandLitters(brand.id, brand.ownerId),
       listBrandServices(brand.id, brand.ownerId),
       listBrandAlumni(brand.id, brand.ownerId),
+      listBrandVideosAndStreams(brand.id),
     ]);
   if (!owner) notFound();
 
@@ -236,6 +241,7 @@ export default async function BrandPage({
       <nav className="flex flex-wrap gap-2 px-3 pt-3" aria-label="Brand sections" data-testid="brand-tabs">
         {([
           ["posts", "Posts"],
+          ["videos", `Videos (${brandMedia.videos.length + brandMedia.streams.length})`],
           ["animals", `Animals & Litters (${creatures.length + litters.length})`],
           ["catalog", `Services & Shop (${services.length + products.length})`],
           ["about", "Team & Overview"],
@@ -319,6 +325,117 @@ export default async function BrandPage({
           <BrandGalleryStrip photos={gallery} />
           <FeedList items={feed} showTabs={false} viewerId={user?.id} />
         </>
+      )}
+
+      {activeTab === "videos" && (
+        <section className="space-y-4 px-3 pt-3" data-testid="brand-videos-section">
+          {brandMedia.streams.length > 0 && (
+            <div className="premium-panel rounded-2xl p-4 space-y-3">
+              <h2 className="font-serif text-title">Live &amp; Scheduled Broadcasts</h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {brandMedia.streams.map((stream) => (
+                  <LiveStreamCard key={stream.id} stream={stream} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {brandMedia.videos.filter((v) => v.type === "long_video").length > 0 && (
+            <div className="premium-panel rounded-2xl p-4 space-y-3">
+              <h2 className="font-serif text-title">Videos</h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {brandMedia.videos
+                  .filter((v) => v.type === "long_video")
+                  .map((video) => {
+                    const embedInfo = parseEmbedUrl(video.externalVideoUrl || video.mediaUrl);
+                    const thumb = video.thumbnailUrl ?? embedInfo?.thumbnailUrl ?? null;
+                    const dur = formatDurationSeconds(video.durationSeconds);
+                    return (
+                      <Link
+                        key={video.id}
+                        href={`/watch/${video.id}`}
+                        className="group overflow-hidden rounded-xl border border-border/70 bg-muted/30 transition hover:border-primary/45"
+                      >
+                        <div className="relative aspect-video w-full overflow-hidden bg-black/90">
+                          {thumb ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={thumb} alt="" className="size-full object-cover" />
+                          ) : isVideoUrl(video.mediaUrl) ? (
+                            <video src={video.mediaUrl!} muted playsInline preload="metadata" className="size-full object-cover" />
+                          ) : (
+                            <div className="grid size-full place-items-center">
+                              <Play className="size-7 text-white/70" aria-hidden />
+                            </div>
+                          )}
+                          {dur && (
+                            <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-micro text-white">
+                              {dur}
+                            </span>
+                          )}
+                        </div>
+                        <p className="line-clamp-2 p-2.5 text-sm font-semibold text-foreground group-hover:text-brand-link">
+                          {video.title || "Untitled Video"}
+                        </p>
+                      </Link>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          {brandMedia.videos.filter((v) => v.type === "reel").length > 0 && (
+            <div className="premium-panel rounded-2xl p-4 space-y-3">
+              <h2 className="font-serif text-title">Reels</h2>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {brandMedia.videos
+                  .filter((v) => v.type === "reel")
+                  .map((reel) => {
+                    const embedInfo = parseEmbedUrl(reel.externalVideoUrl || reel.mediaUrl);
+                    const thumb = reel.thumbnailUrl ?? embedInfo?.thumbnailUrl ?? null;
+                    return (
+                      <Link
+                        key={reel.id}
+                        href={`/watch/reel/${reel.id}`}
+                        className="group relative aspect-[9/16] overflow-hidden rounded-xl border border-border/70 bg-black/90 transition hover:border-primary/45"
+                      >
+                        {thumb ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={thumb} alt="" className="size-full object-cover" />
+                        ) : isVideoUrl(reel.mediaUrl) ? (
+                          <video src={reel.mediaUrl!} muted playsInline preload="metadata" className="size-full object-cover" />
+                        ) : (
+                          <div className="grid size-full place-items-center">
+                            <Film className="size-7 text-white/70" aria-hidden />
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                        <p className="absolute inset-x-0 bottom-0 line-clamp-2 p-2.5 text-xs font-semibold text-white">
+                          {reel.title || "Untitled Reel"}
+                        </p>
+                      </Link>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          {brandMedia.videos.length === 0 && brandMedia.streams.length === 0 && (
+            <div className="premium-panel rounded-2xl p-6 text-center">
+              <Tv className="mx-auto size-8 text-muted-foreground/50" aria-hidden />
+              <p className="mt-2 text-sm font-medium text-foreground">
+                No videos or live broadcasts published yet
+              </p>
+              {role !== null && (
+                <Link
+                  href={`/compose?mode=long_video&brand=${brand.id}`}
+                  className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-primary/15 px-4 text-xs font-semibold text-brand-link hover:bg-primary/25"
+                >
+                  Publish a brand video
+                </Link>
+              )}
+            </div>
+          )}
+        </section>
       )}
 
       {/* Establishment Animals & Litters + Family Tree link */}

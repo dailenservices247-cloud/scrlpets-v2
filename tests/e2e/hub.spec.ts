@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { SELLER_EMAIL, signInCached } from "./fixtures";
 
-test("signed-out /hub shows a sign-in prompt", async ({ page }) => {
+test("signed-out /hub redirects into /brand-os and auth login", async ({ page }) => {
   await page.goto("/hub");
-  await expect(page.getByTestId("hub-signin-prompt")).toBeVisible();
+  await expect(page).toHaveURL(/\/login\?next=%2Fbrand-os/);
 });
 
 test.describe("signed in", () => {
@@ -17,7 +17,7 @@ test.describe("signed in", () => {
     await expect(page).toHaveURL("http://localhost:3000/", { timeout: 15_000 });
   });
 
-  test("hub renders the tree/litters/calendar cards and at least one brand card", async ({
+  test("/hub permanently redirects into /brand-os with stats, launcher cards, and brand cards", async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -28,16 +28,19 @@ test.describe("signed in", () => {
     await expect(page).toHaveURL(/\/compose\?brand=/, { timeout: 20_000 });
 
     await page.goto("/hub");
+    await expect(page).toHaveURL(/\/brand-os/, { timeout: 15_000 });
+    await expect(page.getByTestId("brand-os-header")).toBeVisible();
     await expect(page.getByTestId("hub-stats")).toBeVisible();
     await expect(page.getByTestId("hub-card-tree")).toBeVisible();
     await expect(page.getByTestId("hub-card-litters")).toBeVisible();
     await expect(page.getByTestId("hub-card-calendar")).toBeVisible();
+    await expect(page.getByTestId("brand-os-videos-panel")).toBeVisible();
     await expect(
       page.getByTestId("hub-brand-card").filter({ hasText: brandName }),
     ).toBeVisible();
   });
 
-  test("a brand card navigates to brand-os", async ({ page }) => {
+  test("a brand card navigates to that brand inside brand-os", async ({ page }) => {
     test.setTimeout(120_000);
     const brandName = `E2E Hub Nav Brand ${Date.now()}`;
     await page.goto("/brands/new");
@@ -47,6 +50,7 @@ test.describe("signed in", () => {
     const brandId = new URL(page.url()).searchParams.get("brand")!;
 
     await page.goto("/hub");
+    await expect(page).toHaveURL(/\/brand-os/, { timeout: 15_000 });
     await page.getByTestId("hub-brand-card").filter({ hasText: brandName }).click();
     await expect(page).toHaveURL(new RegExp(`/brand-os\\?brand=${brandId}`), { timeout: 15_000 });
     await expect(page.getByTestId("brand-os-header")).toBeVisible();
