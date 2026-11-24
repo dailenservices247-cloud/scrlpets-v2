@@ -31,10 +31,7 @@ const ALLOWED_UI_STORAGE = new Set([
  * The ratchet fails if a migrated file is left on this list after its
  * localStorage calls are deleted, ensuring debt shrinks monotonically.
  */
-const TRACKED_MIGRATION_DEBT = new Set([
-  "src/components/litters/LitterGrowthTracker.tsx",
-  "src/components/orders/TransportDispatchTimeline.tsx",
-]);
+const TRACKED_MIGRATION_DEBT = new Set<string>([]);
 
 describe("ADR 0006 — Postgres-only business state ratchet", () => {
   const srcFiles = walkTs(SRC);

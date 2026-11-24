@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { CheckCircle2, Star, Truck } from "lucide-react";
+import { CheckCircle2, Package, Star, Truck } from "lucide-react";
 import { AppPage } from "@/components/app/AppPage";
 import { getSessionUser } from "@/lib/auth/session";
 import { loginHrefFor } from "@/lib/auth/redirect";
 import { getOrderThread } from "@/lib/orders/thread";
+import { getTransportWelfareLogs } from "@/lib/orders/welfare-queries";
 import { createClient } from "@/lib/supabase/server";
 import { OrderThread } from "@/components/orders/OrderThread";
 import { OrderActions } from "@/components/orders/OrderActions";
@@ -15,6 +16,7 @@ import { TransportDispatchTimeline } from "@/components/orders/TransportDispatch
 import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { getOrderCounterpartyDossier } from "@/lib/contracts/queries";
 import { getReviewableHandovers } from "@/lib/reviews/queries";
+import { formatPrice } from "@/lib/shop/format";
 
 /**
  * One order, and the people involved in it.
@@ -36,7 +38,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { data } = await supabase
     .from("orders")
     .select(
-      "id,title_snapshot,status,fulfilment,buyer_id,seller_id,transporter_id,transport_payout_policy,transport_surcharge_cents,picked_up_at,animal_returned_at,inspection_ends_at,inspection_hours,handover_at,listing_id",
+      "id,title_snapshot,status,fulfilment,buyer_id,seller_id,transporter_id,transport_payout_policy,transport_surcharge_cents,shipping_cents,currency,dispatched_at,picked_up_at,animal_returned_at,inspection_ends_at,inspection_hours,handover_at,listing_id,payout_frozen",
     )
     .eq("id", id)
     .maybeSingle();
@@ -51,12 +53,16 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     transporter_id: string | null;
     transport_payout_policy: string | null;
     transport_surcharge_cents: number | null;
+    shipping_cents: number | null;
+    currency: string | null;
+    dispatched_at: string | null;
     picked_up_at: string | null;
     animal_returned_at: string | null;
     inspection_ends_at: string | null;
     inspection_hours: number | null;
     handover_at: string | null;
     listing_id: string | null;
+    payout_frozen: boolean | null;
   } | null;
 
   if (!order) notFound();
@@ -65,11 +71,26 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const isSeller = user.id === order.seller_id;
   const isTransporter = Boolean(order.transporter_id && user.id === order.transporter_id);
 
-  const [messages, dossier, reviewableHandovers] = await Promise.all([
+  const [messages, dossier, reviewableHandovers, welfareLogs, orderItemsRes] = await Promise.all([
     getOrderThread(id),
     getOrderCounterpartyDossier(id),
     isBuyer ? getReviewableHandovers() : Promise.resolve([]),
+    order.fulfilment === "transported" ? getTransportWelfareLogs(id) : Promise.resolve([]),
+    supabase
+      .from("order_items")
+      .select("id,title_snapshot,variant_title_snapshot,quantity,unit_price_cents,line_total_cents")
+      .eq("order_id", id)
+      .order("created_at", { ascending: true }),
   ]);
+
+  const orderItems = (orderItemsRes.data ?? []) as {
+    id: string;
+    title_snapshot: string;
+    variant_title_snapshot: string | null;
+    quantity: number;
+    unit_price_cents: number;
+    line_total_cents: number;
+  }[];
 
   // Check if buyer has an active reviewable handover matching this seller
   const pendingReview = isBuyer
@@ -90,12 +111,15 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     existingReview = rev as { id: string; rating: number; title: string | null } | null;
   }
 
+  const currency = order.currency ?? "usd";
+
   return (
     <AppPage showBottomNav={false}>
       <header className="px-3 pb-3 pt-4">
         <h1 className="text-xl font-semibold">{order.title_snapshot ?? t("untitled")}</h1>
         <p className="mt-1 text-xs text-muted-foreground">
           {t(`status.${order.status}`)}
+          {order.payout_frozen ? " · Payout Frozen Under Dispute Review" : ""}
         </p>
       </header>
       <div className="flex flex-col gap-4 px-3 pb-10">
@@ -113,6 +137,40 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           />
         )}
 
+        {/* Cart Line Items Breakdown (when created via multi-item cart checkout) */}
+        {orderItems.length > 0 && (
+          <section className="premium-panel rounded-2xl p-4" data-testid="order-items-breakdown">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <Package className="size-4 text-brand-link" aria-hidden />
+              <span>Order Items ({orderItems.length})</span>
+            </div>
+            <ul className="mt-3 divide-y divide-border/50 text-xs">
+              {orderItems.map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-2 py-2">
+                  <div>
+                    <p className="font-semibold text-foreground">{item.title_snapshot}</p>
+                    <p className="text-micro text-muted-foreground">
+                      {item.variant_title_snapshot ? `${item.variant_title_snapshot} · ` : ""}
+                      Qty {item.quantity} &times; {formatPrice(item.unit_price_cents, currency)}
+                    </p>
+                  </div>
+                  <span className="font-mono font-semibold text-foreground">
+                    {formatPrice(item.line_total_cents, currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {(order.shipping_cents ?? 0) > 0 && (
+              <div className="mt-2 flex items-center justify-between border-t border-border/50 pt-2 text-xs text-muted-foreground">
+                <span>Shipping</span>
+                <span className="font-mono font-medium text-foreground">
+                  {formatPrice(order.shipping_cents ?? 0, currency)}
+                </span>
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Completed Order Review Banner / Form */}
         {order.status === "released" && isBuyer && (
           <section className="premium-panel rounded-2xl p-4" data-testid="order-completed-review-section">
@@ -127,7 +185,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                       Leave a Verified Review for @{pendingReview.sellerUsername ?? "Seller"}
                     </h2>
                     <p className="text-micro text-muted-foreground">
-                      Transaction completed & funds released. Share your verified experience.
+                      Transaction completed &amp; funds released. Share your verified experience.
                     </p>
                   </div>
                 </div>
@@ -195,8 +253,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             isTransporter={isTransporter}
             isBuyer={isBuyer}
             isSeller={isSeller}
+            dispatchedAt={order.dispatched_at}
             pickedUpAt={order.picked_up_at}
             handoverAt={order.handover_at}
+            initialLogs={welfareLogs}
           />
         )}
 

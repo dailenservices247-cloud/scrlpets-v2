@@ -46,6 +46,8 @@ type StripeEvent = {
       id: string;
       amount_received?: number;
       amount?: number;
+      payment_intent?: string | { id?: string } | null;
+      reason?: string | null;
       metadata?: Record<string, string>;
       charges_enabled?: boolean;
       payouts_enabled?: boolean;
@@ -110,6 +112,28 @@ export async function handleStripeWebhook(
     // record_order_payment is idempotent on the intent id, so a redelivery
     // returns the existing row rather than double-booking.
     if (error) return { status: 500, body: { error: "payment_write_failed" } };
+    return { status: 200, body: { received: true } };
+  }
+
+  // ------------------------------------------------------------- chargebacks
+  if (event.type === "charge.dispute.created") {
+    const orderId = object.metadata?.order_id ?? null;
+    const paymentIntentId =
+      typeof object.payment_intent === "string"
+        ? object.payment_intent
+        : (object.payment_intent?.id ?? null);
+
+    if (!orderId && !paymentIntentId) {
+      return { status: 200, body: { received: true, ignored: "missing_dispute_target" } };
+    }
+
+    const { error } = await supabase.rpc("freeze_order_on_dispute", {
+      target_order: orderId,
+      payment_intent_id: paymentIntentId,
+      dispute_id: object.id,
+      dispute_reason: object.reason ?? null,
+    });
+    if (error) return { status: 500, body: { error: "dispute_freeze_failed" } };
     return { status: 200, body: { received: true } };
   }
 

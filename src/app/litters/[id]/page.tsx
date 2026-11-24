@@ -8,9 +8,12 @@ import { LitterGrowthTracker } from "@/components/litters/LitterGrowthTracker";
 import { getOpenApplication } from "@/lib/applications/queries";
 import { getSessionUser } from "@/lib/auth/session";
 import { getLitterYoung, getPublicLitter } from "@/lib/litters/queries";
+import {
+  canManageLitterGrowth,
+  getLitterGrowthProfiles,
+} from "@/lib/litters/growth-queries";
 
 export const dynamic = "force-dynamic";
-
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -36,16 +39,16 @@ export default async function LitterPublicPage({ params }: { params: Promise<{ i
   const t = await getTranslations("litters");
   const litter = await getPublicLitter(id);
   if (!litter) notFound();
-  const young = await getLitterYoung(id);
 
-  // A breeder between litters has nothing to list, so the expecting litter is
-  // the only thing they can publish — and it is worth publishing only if a
-  // visitor can raise a hand from it. A waitlist is a buyer_applications row
-  // with a null listing; ApplyPanel has rendered that mode since it was
-  // written, and no page had ever passed null.
   const user = await getSessionUser();
   const viewerIsSeller = user?.id === litter.ownerId;
-  const openApplication = user ? await getOpenApplication(litter.ownerId, null) : null;
+
+  const [young, growthProfiles, canManageGrowth, openApplication] = await Promise.all([
+    getLitterYoung(id),
+    getLitterGrowthProfiles(id),
+    user ? canManageLitterGrowth(id) : Promise.resolve(false),
+    user ? getOpenApplication(litter.ownerId, null) : Promise.resolve(null),
+  ]);
 
   const expected = formatDate(litter.expectedDate);
   const born = formatDate(litter.birthDate);
@@ -183,7 +186,6 @@ export default async function LitterPublicPage({ params }: { params: Promise<{ i
             )}
           </div>
 
-          {/* Direct Lineage Tree Link for Litter */}
           {litter.owner?.username && (
             <div className="mt-3">
               <Link
@@ -206,7 +208,11 @@ export default async function LitterPublicPage({ params }: { params: Promise<{ i
 
       {/* Breeder OS Growth Velocity Tracker */}
       <section className="px-4 pb-6" id="growth-tracker">
-        <LitterGrowthTracker litterId={id} isBreeder={viewerIsSeller} />
+        <LitterGrowthTracker
+          litterId={id}
+          initialPuppies={growthProfiles}
+          isBreeder={canManageGrowth || viewerIsSeller}
+        />
       </section>
 
       <section className="px-4 pb-8">

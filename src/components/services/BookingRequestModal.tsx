@@ -24,6 +24,7 @@ export function BookingRequestModal({
     service.serviceTierRates.length > 0 ? service.serviceTierRates[0] : null,
   );
   const isStudService =
+    service.category === "stud" ||
     service.name.toLowerCase().includes("stud") ||
     (service.description ? service.description.toLowerCase().includes("stud") : false);
 
@@ -45,7 +46,11 @@ export function BookingRequestModal({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!preferredDate) {
-      setError(isStudService ? "Please choose an estimated ovulation or breeding date." : "Please choose a preferred date.");
+      setError(
+        isStudService
+          ? "Please choose an estimated ovulation or breeding date."
+          : "Please choose a preferred date.",
+      );
       return;
     }
     setError(null);
@@ -66,6 +71,22 @@ export function BookingRequestModal({
           .join("\n")
       : notes.trim() || null;
 
+    const intakeMetadata = isStudService
+      ? {
+          kind: "stud_service",
+          female_registration: femaleRegistration.trim() || null,
+          breeding_method: breedingMethod,
+          brucellosis_tested: brucellosisTested,
+          progesterone_tracking: progesteroneTracking,
+          progesterone_ng_ml: progesteroneLevel.trim() ? Number(progesteroneLevel.trim()) || null : null,
+          live_litter_guarantee: liveLitterGuarantee,
+          handler_notes: notes.trim() || null,
+        }
+      : {
+          kind: "standard_service",
+          handler_notes: notes.trim() || null,
+        };
+
     startTransition(async () => {
       const res = await requestServiceBooking(service.id, {
         tierName: selectedTier ? selectedTier.name : null,
@@ -74,6 +95,7 @@ export function BookingRequestModal({
         preferredTimeWindow: isStudService ? `Method: ${breedingMethod}` : timeWindow,
         creatureName: creatureName.trim() || null,
         clientNotes: compiledNotes,
+        intakeMetadata,
       });
 
       if (res.ok) {
@@ -113,7 +135,9 @@ export function BookingRequestModal({
 
         {!signedIn ? (
           <div className="mt-6 text-center">
-            <p className="text-sm text-muted-foreground">Please sign in to request an appointment with this provider.</p>
+            <p className="text-sm text-muted-foreground">
+              Please sign in to request an appointment with this provider.
+            </p>
             <Link
               href={loginHref}
               className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
@@ -193,9 +217,9 @@ export function BookingRequestModal({
                     onChange={(e) => setBreedingMethod(e.target.value)}
                     className="min-h-11 w-full rounded-xl border border-input bg-card px-3 text-xs text-foreground"
                   >
-                    <option value="Fresh Chilled Semen (Priority Overnight)">Fresh Chilled Semen (Overnight FedEx)</option>
+                    <option value="Fresh Chilled Semen (Priority Overnight)">Fresh Chilled Semen (Priority Overnight)</option>
                     <option value="Natural Live Cover (Facility On-Site)">Natural Live Cover (Facility On-Site)</option>
-                    <option value="On-Site Artificial Insemination (AI)">On-Site AI (Ohio Facility)</option>
+                    <option value="On-Site Artificial Insemination (AI)">On-Site AI (Provider Facility)</option>
                     <option value="Frozen Semen Straws (Liquid Nitrogen)">Frozen Straws (Vapor Tank Shipper)</option>
                   </select>
                 ) : (
@@ -226,7 +250,7 @@ export function BookingRequestModal({
                       Female Name / Call Name
                     </label>
                     <input
-                      placeholder="e.g. Hera (W Hera De La Arena)"
+                      placeholder="e.g. Call name"
                       value={creatureName}
                       onChange={(e) => setCreatureName(e.target.value)}
                       className="min-h-11 w-full rounded-xl border border-input bg-card px-3 text-xs text-foreground"
@@ -234,10 +258,10 @@ export function BookingRequestModal({
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                      Registry & Pedigree / Reg #
+                      Registry &amp; Pedigree / Reg #
                     </label>
                     <input
-                      placeholder="e.g. UKC P932-651 / AKC WS..."
+                      placeholder="e.g. UKC / AKC Reg #"
                       value={femaleRegistration}
                       onChange={(e) => setFemaleRegistration(e.target.value)}
                       className="min-h-11 w-full rounded-xl border border-input bg-card px-3 text-xs text-foreground"
@@ -286,9 +310,9 @@ export function BookingRequestModal({
                           if (isNaN(val)) return "Enter value for timing forecast";
                           if (val < 1.0) return "Baseline / Anestrus (<1.0 ng/mL)";
                           if (val < 2.5) return "Initial Rise (1.0-2.5 ng/mL)";
-                          if (val < 4.0) return "⚡️ LH Surge Detected (2.5-4.0 ng/mL)";
-                          if (val < 10.0) return "🌟 Ovulation Confirmed (4.0-10.0 ng/mL)";
-                          return "🎯 Peak Fertile Window (>10.0 ng/mL)";
+                          if (val < 4.0) return "LH Surge Detected (2.5-4.0 ng/mL)";
+                          if (val < 10.0) return "Ovulation Confirmed (4.0-10.0 ng/mL)";
+                          return "Peak Fertile Window (>10.0 ng/mL)";
                         })()}
                       </span>
                     </div>
@@ -304,7 +328,7 @@ export function BookingRequestModal({
                       className="mt-0.5 size-4 rounded border-input text-primary focus:ring-primary"
                     />
                     <span className="text-foreground">
-                      <strong>Live Litter &amp; Repeat Service Guarantee:</strong> Stud provider guarantees minimum 2 live puppies surviving 48 hours or free return breeding on subsequent estrus cycle.
+                      <strong>Live Litter &amp; Repeat Service Guarantee:</strong> Stud provider guarantees minimum 2 live offspring surviving 48 hours or free return breeding on subsequent cycle.
                     </span>
                   </label>
                 </div>
