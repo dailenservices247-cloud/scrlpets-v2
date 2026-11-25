@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth/session";
 import { getMyCreatures } from "@/lib/compose/actions";
@@ -9,6 +8,7 @@ import { getMySubjects } from "@/lib/subjects/queries";
 import { AppPage } from "@/components/app/AppPage";
 import { ComposerTabs } from "@/components/compose/ComposerTabs";
 import { getProfileById } from "@/lib/profiles/queries";
+import { PageHeader } from "@/components/primitives/PageHeader";
 
 export default async function ComposePage() {
   const t = await getTranslations("compose");
@@ -24,22 +24,16 @@ export default async function ComposePage() {
   const actorName = profile?.displayName ?? profile?.username ?? user.email ?? "You";
   return (
     <AppPage showBottomNav={false}>
-      <section className="px-3 pb-3 pt-4">
-        <div className="premium-panel rounded-2xl p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="eyebrow">Composer</p>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t("title")}</h1>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Publish posts, reels, long videos, live broadcasts, or animal listings.
-              </p>
-            </div>
-            <Link href="/" className="rounded-md border border-input px-3 py-2 text-sm font-medium text-brand-link" aria-label="Back to feed">
-              Feed
-            </Link>
-          </div>
-        </div>
-      </section>
+      <div className="px-3 pt-4">
+        <PageHeader
+          eyebrow="Composer"
+          title={t("title")}
+          subtitle="Publish posts, reels, long videos, live broadcasts, or marketplace listings."
+          backHref="/"
+          backLabel="Back to feed"
+          className="mb-3"
+        />
+      </div>
       <ComposerTabs
         userId={user.id}
         actorName={actorName}

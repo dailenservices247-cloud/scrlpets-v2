@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createPost, editPost } from "@/lib/compose/actions";
@@ -36,6 +37,8 @@ type PostFormProps =
       groups?: MyGroup[];
       disabled?: boolean;
       initialMode?: "post" | "reel" | "long_video";
+      initialMediaFocus?: boolean;
+      initialTagFocus?: boolean;
       onSwitchToListing?: () => void;
       edit?: never;
     }
@@ -52,6 +55,8 @@ type PostFormProps =
       groups?: never;
       disabled?: never;
       initialMode?: never;
+      initialMediaFocus?: never;
+      initialTagFocus?: never;
       onSwitchToListing?: never;
     };
 
@@ -63,7 +68,11 @@ export function PostForm(props: PostFormProps) {
   const groups = props.groups ?? [];
   const disabled = props.disabled ?? false;
   const initialMode = props.initialMode ?? "post";
+  const initialMediaFocus = props.initialMediaFocus ?? false;
+  const initialTagFocus = props.initialTagFocus ?? false;
   const isEditing = Boolean(edit);
+  const mediaSectionRef = useRef<HTMLDivElement>(null);
+  const creatureSectionRef = useRef<HTMLDivElement>(null);
   const t = useTranslations("compose");
   const tc = useTranslations("content");
   const router = useRouter();
@@ -101,8 +110,23 @@ export function PostForm(props: PostFormProps) {
   const [musicTrack, setMusicTrack] = useState<string | null>(null);
   const [fundraiser, setFundraiser] = useState<string | null>(null);
   const [eventTag, setEventTag] = useState<string | null>(null);
-  const [activeDrawer, setActiveDrawer] = useState<"feeling" | "location" | "lifeUpdate" | "music" | "fundraiser" | "event" | null>(null);
-  const [drawerInput, setDrawerInput] = useState("");
+  const [activeDrawer, setActiveDrawer] = useState<
+    "feeling" | "location" | "lifeUpdate" | "music" | "fundraiser" | "event" | null
+  >(null);
+  const [locationInput, setLocationInput] = useState("");
+  const [fundraiserInput, setFundraiserInput] = useState("");
+  const [eventInput, setEventInput] = useState("");
+
+  useEffect(() => {
+    if (isEditing) return;
+    if (initialMediaFocus) {
+      mediaSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      mediaSectionRef.current?.querySelector<HTMLInputElement>('[data-testid="media-input"]')?.focus();
+    } else if (initialTagFocus) {
+      creatureSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      creatureSectionRef.current?.querySelector<HTMLSelectElement>("#creature-picker")?.focus();
+    }
+  }, [initialMediaFocus, initialTagFocus, isEditing]);
 
   const FEELINGS = [
     { emoji: "🐾", label: "Playful" },
@@ -230,10 +254,8 @@ export function PostForm(props: PostFormProps) {
         has_creature: !!creatureId,
         in_group: !!chosenGroup,
       });
-      if (initialMode === "reel") {
-        router.push(`/watch/reel/${vRes.id}`);
-      } else if (initialMode === "long_video") {
-        router.push(`/watch/${vRes.id}`);
+      if (initialMode === "reel" || initialMode === "long_video") {
+        router.push(videoKind === "reel" ? `/watch/reel/${vRes.id}` : `/watch/${vRes.id}`);
       } else {
         router.push(chosenGroup ? `/groups/${chosenGroup.slug}` : "/");
       }
@@ -283,7 +305,7 @@ export function PostForm(props: PostFormProps) {
             </span>
           )}
           {lifeUpdate && (
-            <span className="flex items-center gap-1 rounded-md bg-accent/15 border border-accent/30 px-2 py-0.5 text-accent">
+            <span className="flex items-center gap-1 rounded-md border border-amber-700/35 bg-amber-500/15 px-2 py-0.5 text-amber-900 dark:border-accent/30 dark:bg-accent/15 dark:text-accent">
               <Sparkles className="size-3" />
               <span>{lifeUpdate}</span>
               <button type="button" onClick={() => setLifeUpdate(null)} className="ml-1 text-muted-foreground hover:text-foreground">×</button>
@@ -314,7 +336,7 @@ export function PostForm(props: PostFormProps) {
       )}
 
       <textarea
-        className="min-h-28 rounded border border-input bg-transparent p-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+        className="min-h-28 rounded-xl border border-input bg-transparent p-3 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
         placeholder={t("bodyPlaceholder")}
         aria-label={t("bodyPlaceholder")}
         value={body}
@@ -322,26 +344,35 @@ export function PostForm(props: PostFormProps) {
         data-testid="post-body"
       />
 
-      {/* Facebook-style 'Add to your post' bar — color sound and Brand House aligned */}
+      {/* Facebook-style 'Add to your post' bar — accessible & Brand House aligned */}
       {!isEditing && (
-        <div className="flex flex-wrap items-center justify-between rounded-xl border border-border/80 bg-muted/20 p-2.5" data-testid="post-facebook-toolbar">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-muted/20 p-2.5" data-testid="post-facebook-toolbar">
           <span className="text-xs font-semibold text-foreground">Add to your post</span>
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
-              title="Upload File"
+              title="Upload Photo or Video"
+              aria-label="Upload Photo or Video"
               onClick={() => {
                 setMediaMode("upload");
                 setActiveDrawer(null);
+                requestAnimationFrame(() => {
+                  const input = mediaSectionRef.current?.querySelector<HTMLInputElement>(
+                    '[data-testid="media-input"]',
+                  );
+                  input?.focus();
+                  input?.click();
+                });
               }}
-              className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-foreground transition"
+              className="grid size-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
               data-testid="post-add-photo"
             >
-              <Upload className="size-4" />
+              <Upload className="size-4" aria-hidden />
             </button>
             <button
               type="button"
               title="Feelings / Activity"
+              aria-label="Feelings or activity"
               onClick={() => setActiveDrawer(activeDrawer === "feeling" ? null : "feeling")}
               className={cn(
                 "grid size-8 place-items-center rounded-lg transition",
@@ -349,11 +380,12 @@ export function PostForm(props: PostFormProps) {
               )}
               data-testid="post-add-feeling"
             >
-              <Smile className="size-4" />
+              <Smile className="size-4" aria-hidden />
             </button>
             <button
               type="button"
               title="Check in / Location"
+              aria-label="Check in or location"
               onClick={() => setActiveDrawer(activeDrawer === "location" ? null : "location")}
               className={cn(
                 "grid size-8 place-items-center rounded-lg transition",
@@ -361,11 +393,12 @@ export function PostForm(props: PostFormProps) {
               )}
               data-testid="post-add-location"
             >
-              <MapPin className="size-4" />
+              <MapPin className="size-4" aria-hidden />
             </button>
             <button
               type="button"
               title="Life Update / Milestone"
+              aria-label="Life update or milestone"
               onClick={() => setActiveDrawer(activeDrawer === "lifeUpdate" ? null : "lifeUpdate")}
               className={cn(
                 "grid size-8 place-items-center rounded-lg transition",
@@ -373,11 +406,12 @@ export function PostForm(props: PostFormProps) {
               )}
               data-testid="post-add-milestone"
             >
-              <Sparkles className="size-4" />
+              <Sparkles className="size-4" aria-hidden />
             </button>
             <button
               type="button"
-              title="Music"
+              title="Mood Tag"
+              aria-label="Mood or soundtrack tag"
               onClick={() => setActiveDrawer(activeDrawer === "music" ? null : "music")}
               className={cn(
                 "grid size-8 place-items-center rounded-lg transition",
@@ -385,11 +419,12 @@ export function PostForm(props: PostFormProps) {
               )}
               data-testid="post-add-music"
             >
-              <Music className="size-4" />
+              <Music className="size-4" aria-hidden />
             </button>
             <button
               type="button"
-              title="Fundraiser / Cause"
+              title="Cause / Fundraiser Tag"
+              aria-label="Cause or fundraiser note"
               onClick={() => setActiveDrawer(activeDrawer === "fundraiser" ? null : "fundraiser")}
               className={cn(
                 "grid size-8 place-items-center rounded-lg transition",
@@ -397,11 +432,12 @@ export function PostForm(props: PostFormProps) {
               )}
               data-testid="post-add-fundraiser"
             >
-              <HeartHandshake className="size-4" />
+              <HeartHandshake className="size-4" aria-hidden />
             </button>
             <button
               type="button"
-              title="Event"
+              title="Event / Meetup"
+              aria-label="Event or meetup note"
               onClick={() => setActiveDrawer(activeDrawer === "event" ? null : "event")}
               className={cn(
                 "grid size-8 place-items-center rounded-lg transition",
@@ -409,7 +445,7 @@ export function PostForm(props: PostFormProps) {
               )}
               data-testid="post-add-event"
             >
-              <Calendar className="size-4" />
+              <Calendar className="size-4" aria-hidden />
             </button>
           </div>
         </div>
@@ -445,16 +481,16 @@ export function PostForm(props: PostFormProps) {
             <input
               type="text"
               placeholder="e.g. Central Bark Dog Park or City, State"
-              value={drawerInput}
-              onChange={(e) => setDrawerInput(e.target.value)}
+              value={locationInput}
+              onChange={(e) => setLocationInput(e.target.value)}
               className="flex-1 rounded-lg border border-input bg-background px-3 py-1.5 text-xs focus:outline-none"
             />
             <button
               type="button"
               onClick={() => {
-                if (drawerInput.trim()) {
-                  setLocation(drawerInput.trim());
-                  setDrawerInput("");
+                if (locationInput.trim()) {
+                  setLocation(locationInput.trim());
+                  setLocationInput("");
                   setActiveDrawer(null);
                 }
               }}
@@ -489,7 +525,7 @@ export function PostForm(props: PostFormProps) {
 
       {activeDrawer === "music" && (
         <div className="rounded-xl border border-border/80 bg-card p-3 shadow-sm" data-testid="drawer-music">
-          <p className="text-micro font-semibold uppercase tracking-wider text-muted-foreground mb-2">Attach background audio</p>
+          <p className="text-micro font-semibold uppercase tracking-wider text-muted-foreground mb-2">Add mood / vibe caption tag</p>
           <div className="space-y-1.5">
             {MUSIC_TRACKS.map((track) => (
               <button
@@ -502,7 +538,7 @@ export function PostForm(props: PostFormProps) {
                 className="w-full text-left p-2 rounded-lg border border-border/60 hover:bg-muted text-xs font-medium flex items-center justify-between"
               >
                 <span>{track}</span>
-                <span className="text-micro text-muted-foreground">0:30 snippet</span>
+                <span className="text-micro text-muted-foreground">Caption tag</span>
               </button>
             ))}
           </div>
@@ -511,27 +547,27 @@ export function PostForm(props: PostFormProps) {
 
       {activeDrawer === "fundraiser" && (
         <div className="rounded-xl border border-border/80 bg-card p-3 shadow-sm" data-testid="drawer-fundraiser">
-          <p className="text-micro font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Link a pet fundraiser / cause</p>
+          <p className="text-micro font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Mention a cause or rescue note</p>
           <div className="flex gap-2">
             <input
               type="text"
-              placeholder="e.g. Milo's Cruciate Surgery Fund ($1,200 goal)"
-              value={drawerInput}
-              onChange={(e) => setDrawerInput(e.target.value)}
+              placeholder="e.g. Support Local Humane Society Supply Drive"
+              value={fundraiserInput}
+              onChange={(e) => setFundraiserInput(e.target.value)}
               className="flex-1 rounded-lg border border-input bg-background px-3 py-1.5 text-xs focus:outline-none"
             />
             <button
               type="button"
               onClick={() => {
-                if (drawerInput.trim()) {
-                  setFundraiser(drawerInput.trim());
-                  setDrawerInput("");
+                if (fundraiserInput.trim()) {
+                  setFundraiser(fundraiserInput.trim());
+                  setFundraiserInput("");
                   setActiveDrawer(null);
                 }
               }}
               className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
             >
-              Add Cause
+              Add Note
             </button>
           </div>
         </div>
@@ -544,16 +580,16 @@ export function PostForm(props: PostFormProps) {
             <input
               type="text"
               placeholder="e.g. Annual Golden Retriever Meetup · Saturday 10am"
-              value={drawerInput}
-              onChange={(e) => setDrawerInput(e.target.value)}
+              value={eventInput}
+              onChange={(e) => setEventInput(e.target.value)}
               className="flex-1 rounded-lg border border-input bg-background px-3 py-1.5 text-xs focus:outline-none"
             />
             <button
               type="button"
               onClick={() => {
-                if (drawerInput.trim()) {
-                  setEventTag(drawerInput.trim());
-                  setDrawerInput("");
+                if (eventInput.trim()) {
+                  setEventTag(eventInput.trim());
+                  setEventInput("");
                   setActiveDrawer(null);
                 }
               }}
@@ -575,7 +611,7 @@ export function PostForm(props: PostFormProps) {
       )}
 
       {!isEditing && (
-        <div className="space-y-3">
+        <div className="space-y-3" ref={mediaSectionRef}>
           <div className="flex items-center gap-1.5 border-b border-border/60 pb-2">
             <button
               type="button"
@@ -728,7 +764,9 @@ export function PostForm(props: PostFormProps) {
           </div>
         )}
       {!isEditing && (
-        <CreaturePicker creatures={creatures} value={creatureId} onChange={setCreatureId} />
+        <div ref={creatureSectionRef}>
+          <CreaturePicker creatures={creatures} value={creatureId} onChange={setCreatureId} />
+        </div>
       )}
       {groupChoiceVisible && (
         <label className="flex flex-col gap-1.5 text-sm font-medium">
@@ -737,7 +775,7 @@ export function PostForm(props: PostFormProps) {
             value={groupId ?? ""}
             onChange={(e) => setGroupId(e.target.value || null)}
             data-testid="post-group-select"
-            className="min-h-11 rounded border border-input bg-transparent p-2"
+            className="min-h-11 rounded-xl border border-input bg-card px-3 py-2"
           >
             <option value="">{t("groupNone")}</option>
             {groups.map((g) => (
@@ -768,12 +806,15 @@ export function PostForm(props: PostFormProps) {
             <div className="flex items-center gap-2">
               <Share2 className="size-3.5 text-brand-link" />
               <span className="text-xs font-semibold">
-                Auto-syndicate to connected channels
+                Save cross-post target channels
               </span>
             </div>
           </label>
-          <p className="mt-1 text-micro text-muted-foreground pl-6.5">
-            Broadcasts this post, reel, full video, or live stream announcement directly to your connected channels upon publishing.
+          <p className="mt-1 pl-6.5 text-micro text-muted-foreground">
+            Marks this post for connected channel webhooks when configured.{" "}
+            <Link href="/settings/connections" className="font-semibold text-brand-link hover:underline">
+              Manage connections in Settings →
+            </Link>
           </p>
           {syndicate && (
             <div className="mt-3 flex flex-wrap items-center gap-2 pl-6.5" data-testid="syndication-platform-toggles">
@@ -798,7 +839,7 @@ export function PostForm(props: PostFormProps) {
                     className={cn(
                       "rounded-lg border px-2.5 py-1 text-micro font-medium transition",
                       active
-                        ? "border-primary/40 bg-primary/15 text-primary"
+                        ? "border-primary/40 bg-primary/15 text-brand-link"
                         : "border-border/60 bg-muted/30 text-muted-foreground hover:bg-muted/50"
                     )}
                   >

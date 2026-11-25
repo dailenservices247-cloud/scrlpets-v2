@@ -79,7 +79,11 @@ export function ComposerTabs({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const tab = normalizeMode(searchParams.get("mode") ?? searchParams.get("type"));
+  const tab = normalizeMode(
+    searchParams.get("mode") ?? searchParams.get("type") ?? searchParams.get("kind"),
+  );
+  const initialMediaFocus = searchParams.get("media") === "1";
+  const initialTagFocus = searchParams.get("tag") === "animal";
   // ?brand= (set by createBrand's redirect) preselects that brand and flips identity to Brand;
   // otherwise, inherits the user's active persona if they switched in the Menu.
   const requestedBrandId = searchParams.get("brand") ?? activeBrandId;
@@ -242,7 +246,9 @@ export function ComposerTabs({
       )}
 
       {/* Optional Subject Tagging */}
-      {(subjects.litters.length > 0 || subjects.services.length > 0) && (
+      {(subjects.litters.length > 0 ||
+        subjects.services.length > 0 ||
+        subjects.products.length > 0) && (
         <div
           className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/20 px-3 py-2 text-xs"
           data-testid="about-selector"
@@ -276,11 +282,49 @@ export function ComposerTabs({
               className={cn(
                 "rounded-lg px-2.5 py-1 font-medium transition",
                 about === "litter"
-                  ? "bg-accent/20 font-semibold text-accent"
+                  ? "bg-amber-500/20 font-semibold text-amber-900 dark:bg-accent/20 dark:text-accent"
                   : "bg-muted/40 text-muted-foreground hover:bg-muted",
               )}
             >
               🐾 Litter
+            </button>
+          )}
+          {subjects.services.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setAbout("service");
+                setAboutId(subjects.services[0]?.id || null);
+              }}
+              aria-pressed={about === "service"}
+              data-testid="about-service"
+              className={cn(
+                "rounded-lg px-2.5 py-1 font-medium transition",
+                about === "service"
+                  ? "bg-secondary/20 font-semibold text-brand-spine"
+                  : "bg-muted/40 text-muted-foreground hover:bg-muted",
+              )}
+            >
+              Service
+            </button>
+          )}
+          {subjects.products.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setAbout("product");
+                setAboutId(subjects.products[0]?.id || null);
+              }}
+              aria-pressed={about === "product"}
+              data-testid="about-product"
+              className={cn(
+                "rounded-lg px-2.5 py-1 font-medium transition",
+                about === "product"
+                  ? "bg-primary/20 font-semibold text-brand-link"
+                  : "bg-muted/40 text-muted-foreground hover:bg-muted",
+              )}
+            >
+              Offer
             </button>
           )}
           {about !== "none" && (
@@ -320,6 +364,8 @@ export function ComposerTabs({
             groups={groups}
             disabled={!brandReady}
             initialMode={tab}
+            initialMediaFocus={initialMediaFocus}
+            initialTagFocus={initialTagFocus}
             onSwitchToListing={() => selectMode("listing")}
           />
         )}
@@ -386,7 +432,7 @@ export function ComposerTabs({
             className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-primary/15 px-3 text-xs font-semibold text-brand-link transition hover:bg-primary/25"
           >
             <Store className="size-3.5" aria-hidden />
-            Marketplace
+            Sell in Marketplace
           </Link>
         </div>
       </div>

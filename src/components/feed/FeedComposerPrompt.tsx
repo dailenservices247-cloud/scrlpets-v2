@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ImagePlus, PawPrint } from "lucide-react";
+import { Film, ImagePlus, PawPrint, Radio } from "lucide-react";
 
 export function FeedComposerPrompt({
   signedIn,
@@ -14,7 +14,7 @@ export function FeedComposerPrompt({
 
   return (
     <div data-testid="feed-composer-prompt">
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         {avatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -22,55 +22,68 @@ export function FeedComposerPrompt({
             alt=""
             width={40}
             height={40}
-            className="size-10 shrink-0 rounded-full object-cover ring-1 ring-white/15"
+            className="size-10 shrink-0 rounded-full object-cover ring-1 ring-border/50"
           />
         ) : (
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/20 text-sm font-semibold text-brand-link">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/20 text-meta font-semibold text-brand-link">
             {fallback}
           </span>
         )}
         {signedIn ? (
           <Link
             href="/compose"
-            className="flex min-h-11 flex-1 items-center rounded-full border border-border/80 bg-muted/45 px-4 text-left text-sm font-semibold text-foreground transition hover:border-primary/45"
+            className="flex min-h-11 min-w-0 flex-1 items-center rounded-full border border-border/80 bg-muted/45 px-4 text-left text-meta font-semibold text-foreground transition hover:border-primary/45"
             data-testid="compose-cta"
           >
-            Share an animal update...
+            <span className="truncate">Share an animal update...</span>
           </Link>
         ) : (
           <Link
             href="/login"
-            className="flex min-h-11 flex-1 items-center rounded-full border border-border/80 bg-muted/45 px-4 text-left text-sm font-semibold text-foreground transition hover:border-primary/45"
+            className="flex min-h-11 min-w-0 flex-1 items-center rounded-full border border-border/80 bg-muted/45 px-4 text-left text-meta font-semibold text-foreground transition hover:border-primary/45"
             data-testid="compose-cta"
           >
-            Sign in to share an update
+            <span className="truncate">Sign in to share an update</span>
           </Link>
         )}
-        <Link
-          href={signedIn ? "/compose" : "/login"}
-          className="grid size-10 place-items-center rounded-full border border-border/80 bg-muted/45 text-muted-foreground transition hover:text-foreground hover:bg-muted"
-          aria-label="Add photo or video"
-        >
-          <ImagePlus className="size-5" aria-hidden />
-        </Link>
       </div>
 
       {signedIn && (
-        <div className="mt-3 flex items-center justify-between border-t border-border/50 pt-2.5">
+        <div
+          className="mt-3 grid grid-cols-2 gap-1.5 border-t border-border/50 pt-2.5 sm:grid-cols-4"
+          data-testid="composer-quick-actions"
+        >
           <Link
-            href="/compose?mode=post"
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl py-1 text-xs font-semibold text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+            href="/compose?mode=live"
+            className="flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 py-1 text-micro font-semibold text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+            data-testid="composer-action-live"
           >
-            <ImagePlus className="size-4 text-secondary-foreground" />
-            <span>Photo / Video</span>
+            <Radio className="size-4 shrink-0 text-destructive" aria-hidden />
+            <span className="truncate">Live</span>
           </Link>
-          <div className="h-4 w-px bg-border/60" />
           <Link
-            href="/compose"
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl py-1 text-xs font-semibold text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+            href="/compose?mode=post&media=1"
+            className="flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 py-1 text-micro font-semibold text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+            data-testid="composer-action-media"
           >
-            <PawPrint className="size-4 text-brand-link" />
-            <span>Tag Animal</span>
+            <ImagePlus className="size-4 shrink-0 text-brand-spine" aria-hidden />
+            <span className="truncate">Photo / Video</span>
+          </Link>
+          <Link
+            href="/compose?mode=reel"
+            className="flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 py-1 text-micro font-semibold text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+            data-testid="composer-action-reel"
+          >
+            <Film className="size-4 shrink-0 text-brand-link" aria-hidden />
+            <span className="truncate">Reel</span>
+          </Link>
+          <Link
+            href="/compose?mode=post&tag=animal"
+            className="flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 py-1 text-micro font-semibold text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+            data-testid="composer-action-tag"
+          >
+            <PawPrint className="size-4 shrink-0 text-brand-link" aria-hidden />
+            <span className="truncate">Tag Animal</span>
           </Link>
         </div>
       )}
