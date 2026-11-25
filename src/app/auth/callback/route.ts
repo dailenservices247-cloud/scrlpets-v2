@@ -82,5 +82,19 @@ export async function GET(request: Request) {
   }
 
   await attemptReferralClaim(supabase, data.user, searchParams.get("ref"));
-  return NextResponse.redirect(new URL(nextPath, origin));
+
+  // Ensure brand-new OAuth signups land on species onboarding once when no custom `next` was requested.
+  let finalDestination = nextPath;
+  if (data.user && nextPath === "/") {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("onboarded_at")
+      .eq("id", data.user.id)
+      .maybeSingle();
+    if (profile && !profile.onboarded_at) {
+      finalDestination = "/onboarding?next=%2F";
+    }
+  }
+
+  return NextResponse.redirect(new URL(finalDestination, origin));
 }

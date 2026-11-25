@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, ExternalLink, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { shareNative } from "@/lib/mobile/capacitor-bridge";
 
 interface ShareModalProps {
   isOpen: boolean;
@@ -42,15 +43,13 @@ export function ShareModal({
 
   const handleNativeShare = async () => {
     if (!canNativeShare) return;
-    try {
-      await navigator.share({
-        title,
-        text: shareText,
-        url,
-      });
+    const res = await shareNative({
+      title,
+      text: shareText,
+      url,
+    });
+    if (res.ok && !res.cancelled) {
       onClose();
-    } catch {
-      // User cancelled share
     }
   };
 
@@ -67,7 +66,7 @@ export function ShareModal({
     {
       name: "X (Twitter)",
       icon: "🐦",
-      color: "hover:bg-secondary/10 hover:border-secondary/30 text-secondary-foreground",
+      color: "hover:bg-secondary/10 hover:border-secondary/30 text-brand-spine",
       action: () => {
         const xUrl = `https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(shareText)}`;
         window.open(xUrl, "_blank", "width=600,height=500,noopener,noreferrer");
@@ -76,7 +75,7 @@ export function ShareModal({
     {
       name: "WhatsApp",
       icon: "💬",
-      color: "hover:bg-secondary/10 hover:border-secondary/30 text-secondary-foreground",
+      color: "hover:bg-secondary/10 hover:border-secondary/30 text-brand-spine",
       action: () => {
         const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(`${shareText} ${url}`)}`;
         window.open(waUrl, "_blank", "noopener,noreferrer");
@@ -85,7 +84,7 @@ export function ShareModal({
     {
       name: "Instagram",
       icon: "📸",
-      color: "hover:bg-accent/10 hover:border-accent/30 text-accent",
+      color: "hover:bg-amber-500/10 hover:border-amber-600/30 text-amber-800 dark:text-accent",
       action: async () => {
         await handleCopy();
         window.open("https://www.instagram.com/", "_blank", "noopener,noreferrer");
@@ -142,7 +141,7 @@ export function ShareModal({
             >
               {copied ? (
                 <>
-                  <Check className="size-3.5 text-emerald-500" />
+                  <Check className="size-3.5 text-brand-spine" />
                   <span>Copied</span>
                 </>
               ) : (

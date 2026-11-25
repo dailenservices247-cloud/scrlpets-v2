@@ -31,9 +31,14 @@ export default async function HomePage({
   const initialPageSize =
     process.env.E2E_KEEP_FIXTURES === "1" ? 99 : FEED_PAGE_SIZE;
 
-  const [page, profile, promptFirstLitter, isFollowingBroadened] = await Promise.all([
-    getFeedPage({ tab: feedTab, viewerId: user?.id, pageSize: initialPageSize }),
-    user ? getProfileById(user.id) : Promise.resolve(null),
+  const profile = user ? await getProfileById(user.id) : null;
+  const [page, promptFirstLitter, isFollowingBroadened] = await Promise.all([
+    getFeedPage({
+      tab: feedTab,
+      viewerId: user?.id,
+      pageSize: initialPageSize,
+      speciesInterests: profile?.speciesInterests ?? [],
+    }),
     // Deliberately not tied to the feed being empty: a breeder who has set up
     // but published nothing still needs the nudge on a feed full of other
     // people's posts. The condition is their state, not the feed's.

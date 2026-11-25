@@ -34,18 +34,32 @@ describe("production CSP media-src", () => {
     vi.unstubAllEnvs();
   });
 
-  it("lets <video> load the project's Supabase storage and the composer's blob: preview", async () => {
+  it("lets <video> load the project's Supabase storage, Cloudflare Stream, and the composer's blob: preview", async () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abcdefghijklmnopqrst.supabase.co");
     const csp = await productionCsp();
     // Exact set: a bare https: or * here would let any host's media through.
     expect(sources(csp, "media-src")).toEqual(
-      new Set(["'self'", "blob:", "https://abcdefghijklmnopqrst.supabase.co"]),
+      new Set([
+        "'self'",
+        "blob:",
+        "https://abcdefghijklmnopqrst.supabase.co",
+        "https://*.cloudflarestream.com",
+        "https://*.videodelivery.net",
+      ]),
     );
   });
 
   it("falls back to the Supabase wildcard when the project URL is missing at build", async () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", undefined);
     const csp = await productionCsp();
-    expect(sources(csp, "media-src")).toEqual(new Set(["'self'", "blob:", "https://*.supabase.co"]));
+    expect(sources(csp, "media-src")).toEqual(
+      new Set([
+        "'self'",
+        "blob:",
+        "https://*.supabase.co",
+        "https://*.cloudflarestream.com",
+        "https://*.videodelivery.net",
+      ]),
+    );
   });
 });

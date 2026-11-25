@@ -360,13 +360,27 @@ export function parseEmbedUrl(url: string | null | undefined): EmbedInfo | null 
 
   // 5. Twitch Live Streams & VODs (twitch.tv)
   if (matchesDomain(host, "twitch.tv")) {
+    const parents = ["scrlpets.com", "localhost"];
+    if (process.env.NEXT_PUBLIC_SITE_URL) {
+      try {
+        const siteHost = new URL(process.env.NEXT_PUBLIC_SITE_URL).hostname;
+        if (siteHost && !parents.includes(siteHost)) parents.push(siteHost);
+      } catch {
+        // ignore invalid site url
+      }
+    }
+    if (typeof window !== "undefined" && window.location.hostname && !parents.includes(window.location.hostname)) {
+      parents.push(window.location.hostname);
+    }
+    const parentQuery = parents.map((p) => `parent=${encodeURIComponent(p)}`).join("&");
+
     const vodMatch = path.match(/^\/videos\/([0-9]+)(?:\/|$)/i);
     if (vodMatch) {
       const videoId = vodMatch[1];
       return {
         provider: "twitch",
         originalUrl: trimmed,
-        embedUrl: `https://player.twitch.tv/?video=v${videoId}&parent=scrlpets.com&parent=localhost&autoplay=false`,
+        embedUrl: `https://player.twitch.tv/?video=v${videoId}&${parentQuery}&autoplay=false`,
         videoId,
         kind: "video",
         platformName: "Twitch Video",
@@ -379,7 +393,7 @@ export function parseEmbedUrl(url: string | null | undefined): EmbedInfo | null 
       return {
         provider: "twitch",
         originalUrl: trimmed,
-        embedUrl: `https://player.twitch.tv/?channel=${channel}&parent=scrlpets.com&parent=localhost&autoplay=false`,
+        embedUrl: `https://player.twitch.tv/?channel=${channel}&${parentQuery}&autoplay=false`,
         videoId: channel,
         kind: "stream",
         platformName: "Twitch Live Stream",

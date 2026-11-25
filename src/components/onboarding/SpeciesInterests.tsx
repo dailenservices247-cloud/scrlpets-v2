@@ -55,7 +55,7 @@ export function SpeciesInterests({
         : FUNNEL_EVENTS.onboardingSkipped,
       { count: species.length },
     );
-    router.push(`/onboarding/breeder?next=${encodeURIComponent(nextPath)}`);
+    router.push(nextPath || "/");
     router.refresh();
   }
 
@@ -112,7 +112,18 @@ export function SpeciesInterests({
         {t("skip")}
       </Button>
 
-      <p className="mt-6 text-center text-xs leading-5 text-muted-foreground">
+      <p className="mt-4 text-center text-xs leading-5 text-muted-foreground">
+        Breeding or selling animals?{" "}
+        <Link
+          href={`/onboarding/breeder?next=${encodeURIComponent(nextPath)}`}
+          className="font-semibold text-brand-link underline"
+          data-testid="onboarding-breeder-link"
+        >
+          Set up a breeder page →
+        </Link>
+      </p>
+
+      <p className="mt-3 text-center text-xs leading-5 text-muted-foreground">
         {t.rich("installLink", {
           install: (chunks) => (
             <Link href="/install" className="text-brand-link underline">

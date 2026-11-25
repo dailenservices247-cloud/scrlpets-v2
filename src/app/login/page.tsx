@@ -19,13 +19,15 @@ export default async function LoginPage({
   const user = await getSessionUser();
   const nextPath = safeNextPath(params.next);
   return (
-    <LoginForm
-      currentUserEmail={user?.email ?? null}
-      nextPath={nextPath}
-      initialError={safeAuthErrorKey(params.error)}
-      notice={safeAuthNoticeKey(params.notice)}
-      initialMode={params.mode === "signup" ? "signup" : "signin"}
-      referralCode={sanitizeReferralCode(params.ref)}
-    />
+    <div className="app-surface min-h-dvh">
+      <LoginForm
+        currentUserEmail={user?.email ?? null}
+        nextPath={nextPath}
+        initialError={safeAuthErrorKey(params.error)}
+        notice={safeAuthNoticeKey(params.notice)}
+        initialMode={params.mode === "signup" ? "signup" : "signin"}
+        referralCode={sanitizeReferralCode(params.ref)}
+      />
+    </div>
   );
 }

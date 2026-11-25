@@ -30,8 +30,8 @@ const contentSecurityPolicy = [
   "worker-src 'self' blob:",
   "img-src 'self' data: blob: https:",
   // Without media-src, <video> falls back to default-src 'self' and refuses
-  // Supabase-hosted video and the composer's blob: preview.
-  `media-src 'self' blob: ${supabaseOrigin || "https://*.supabase.co"}`,
+  // Supabase/Cloudflare-hosted video and the composer's blob: preview.
+  `media-src 'self' blob: ${supabaseOrigin || "https://*.supabase.co"} https://*.cloudflarestream.com https://*.videodelivery.net`,
   "font-src 'self' data:",
   `connect-src 'self' data: ${supabaseSources} https://*.sentry.io https://us.i.posthog.com https://*.posthog.com https://challenges.cloudflare.com https://*.cloudflare.com https://*.cloudflareinsights.com`,
   // Turnstile renders its challenge in an iframe, so script-src alone is not

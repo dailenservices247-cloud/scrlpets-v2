@@ -60,7 +60,34 @@ export function isE2EDemoItem(item: FeedItem): boolean {
 
 export type FeedTab = "following" | "for_you";
 
-/** Deterministic string hash — stable For-You ordering without a ranker (real ranking deferred). */
+const SPECIES_TERMS: Record<string, readonly string[]> = {
+  dog: ["dog", "puppy", "puppies", "pup", "canine", "kennel", "retriever", "shepherd", "cors", "presa"],
+  cat: ["cat", "kitten", "feline", "cattery"],
+  bird: ["bird", "parrot", "macaw", "cockatoo", "avian", "poultry", "chicken"],
+  reptile: ["reptile", "snake", "python", "gecko", "lizard", "tortoise", "dragon"],
+  amphibian: ["amphibian", "axolotl", "frog", "salamander", "newt"],
+  rabbit: ["rabbit", "bunny", "kit", "lagomorph"],
+  fish: ["fish", "koi", "betta", "aquarium", "reef"],
+  insect: ["insect", "isopod", "mantis", "beetle", "tarantula", "ant"],
+  horse: ["horse", "equine", "foal", "mare", "stallion"],
+  ferret: ["ferret", "hedgehog", "chinchilla", "exotic"],
+  goat: ["goat", "sheep", "lamb", "ruminant"],
+  pig: ["pig", "swine", "hog"],
+  alpaca: ["alpaca", "llama", "camelid"],
+};
+
+function matchesSpeciesInterests(item: FeedItem, interests: readonly string[]): number {
+  if (interests.length === 0) return 0;
+  const hay = `${item.title ?? ""} ${item.creature?.name ?? ""} ${item.group?.name ?? ""}`.toLowerCase();
+  for (const raw of interests) {
+    const key = raw.toLowerCase();
+    const terms = SPECIES_TERMS[key] ?? [key];
+    if (terms.some((term) => hay.includes(term))) return 1;
+  }
+  return 0;
+}
+
+/** Deterministic string hash — stable For-You ordering with optional species-interest boost. */
 export function hashId(s: string): number {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
@@ -160,6 +187,7 @@ export function sliceAndShapeFeedPage(
   tab: FeedTab,
   pageSize: number,
   excludeListings: boolean,
+  speciesInterests: readonly string[] = [],
 ): FeedPageResult {
   const safePageSize = Number.isFinite(pageSize)
     ? Math.max(1, Math.min(Math.trunc(pageSize), 100))
@@ -174,7 +202,17 @@ export function sliceAndShapeFeedPage(
   const socialItems = excludeListings
     ? items.filter((it) => it.type !== "listing")
     : items;
-  if (tab === "for_you") socialItems.sort((a, b) => hashId(a.id) - hashId(b.id));
+  if (tab === "for_you") {
+    socialItems.sort((a, b) => {
+      if (speciesInterests.length > 0) {
+        const diff =
+          matchesSpeciesInterests(b, speciesInterests) -
+          matchesSpeciesInterests(a, speciesInterests);
+        if (diff !== 0) return diff;
+      }
+      return hashId(a.id) - hashId(b.id);
+    });
+  }
 
   return {
     items: applyDensityCaps(socialItems),
@@ -228,11 +266,13 @@ export async function getFeedPage({
   viewerId,
   cursor = null,
   pageSize = FEED_PAGE_SIZE,
+  speciesInterests = [],
 }: {
   tab: FeedTab;
   viewerId?: string | null;
   cursor?: FeedCursor | null;
   pageSize?: number;
+  speciesInterests?: readonly string[];
 }): Promise<FeedPageResult> {
   const { createClient } = await import("@/lib/supabase/server");
   const supabase = await createClient();
@@ -270,6 +310,7 @@ export async function getFeedPage({
     tab,
     safePageSize,
     excludeListings,
+    speciesInterests,
   );
 }
 

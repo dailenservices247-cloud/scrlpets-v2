@@ -554,7 +554,7 @@ export function LoginForm({
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           {t("email")}
           <input
-            className="min-h-11 rounded border border-input bg-transparent p-2"
+            className="min-h-11 rounded-xl border border-input bg-card/60 px-3 py-2 text-sm text-foreground focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-ring/40"
             type="email"
             name="email"
             autoComplete="email"
@@ -572,7 +572,7 @@ export function LoginForm({
             <input
               id="auth-password-input"
               ref={passwordInputRef}
-              className="min-h-11 w-full rounded border border-input bg-transparent p-2 pr-12"
+              className="min-h-11 w-full rounded-xl border border-input bg-card/60 px-3 py-2 pr-12 text-sm text-foreground focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-ring/40"
               type={showPassword ? "text" : "password"}
               name="password"
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
@@ -588,7 +588,7 @@ export function LoginForm({
               aria-label={showPassword ? "Hide characters" : "Reveal characters"}
               aria-pressed={showPassword}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-0 grid size-11 place-items-center rounded text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+              className="absolute right-0 grid size-11 place-items-center rounded-r-xl text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
             >
               {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
             </button>
@@ -606,7 +606,7 @@ export function LoginForm({
                 <span
                   className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-micro font-medium ${
                     password.length >= PASSWORD_MIN_LENGTH
-                      ? "bg-secondary/15 text-secondary-foreground"
+                      ? "bg-secondary/20 text-brand-spine"
                       : "bg-muted text-muted-foreground"
                   }`}
                 >
@@ -615,7 +615,7 @@ export function LoginForm({
                 <span
                   className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-micro font-medium ${
                     /\p{L}/u.test(password)
-                      ? "bg-secondary/15 text-secondary-foreground"
+                      ? "bg-secondary/20 text-brand-spine"
                       : "bg-muted text-muted-foreground"
                   }`}
                 >
@@ -624,7 +624,7 @@ export function LoginForm({
                 <span
                   className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-micro font-medium ${
                     /\d/.test(password)
-                      ? "bg-secondary/15 text-secondary-foreground"
+                      ? "bg-secondary/20 text-brand-spine"
                       : "bg-muted text-muted-foreground"
                   }`}
                 >
@@ -701,27 +701,32 @@ export function LoginForm({
         </>
       )}
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Button
-          className="min-h-11"
-          variant="secondary"
-          type="button"
-          disabled={busy}
-          onClick={() => signInOAuth("google")}
-          data-testid="auth-google"
-        >
-          {t("google")}
-        </Button>
-        <Button
-          className="min-h-11"
-          variant="secondary"
-          type="button"
-          disabled={busy}
-          onClick={() => signInOAuth("apple")}
-          data-testid="auth-apple"
-        >
-          {t("apple")}
-        </Button>
+      <div className="space-y-2 pt-1">
+        <p className="text-center text-micro text-muted-foreground" data-testid="oauth-age-notice">
+          By continuing with Google or Apple, you confirm you are at least 18 years old.
+        </p>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <Button
+            className="min-h-11 rounded-xl"
+            variant="secondary"
+            type="button"
+            disabled={busy}
+            onClick={() => signInOAuth("google")}
+            data-testid="auth-google"
+          >
+            {t("google")}
+          </Button>
+          <Button
+            className="min-h-11 rounded-xl"
+            variant="secondary"
+            type="button"
+            disabled={busy}
+            onClick={() => signInOAuth("apple")}
+            data-testid="auth-apple"
+          >
+            {t("apple")}
+          </Button>
+        </div>
       </div>
 
       <p className="text-center text-xs leading-5 text-muted-foreground">

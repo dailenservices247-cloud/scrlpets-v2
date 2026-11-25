@@ -12,13 +12,14 @@ export type Profile = {
   createdAt: string;
   /** Optional because the follow-list read deliberately does not fetch it. */
   coverUrl?: string | null;
+  speciesInterests?: string[];
 };
 
 export async function getProfileByUsername(username: string): Promise<Profile | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("profiles")
-    .select("id,username,display_name,avatar_url,cover_url,bio,created_at")
+    .select("id,username,display_name,avatar_url,cover_url,bio,created_at,species_interests")
     .eq("username", username)
     .maybeSingle();
   if (!data) return null;
@@ -30,6 +31,7 @@ export async function getProfileByUsername(username: string): Promise<Profile | 
     coverUrl: data.cover_url,
     bio: data.bio,
     createdAt: data.created_at,
+    speciesInterests: (data.species_interests as string[] | null) ?? [],
   };
 }
 
@@ -37,7 +39,7 @@ export async function getProfileById(id: string): Promise<Profile | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("profiles")
-    .select("id,username,display_name,avatar_url,cover_url,bio,created_at")
+    .select("id,username,display_name,avatar_url,cover_url,bio,created_at,species_interests")
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
@@ -49,6 +51,7 @@ export async function getProfileById(id: string): Promise<Profile | null> {
     coverUrl: data.cover_url,
     bio: data.bio,
     createdAt: data.created_at,
+    speciesInterests: (data.species_interests as string[] | null) ?? [],
   };
 }
 
