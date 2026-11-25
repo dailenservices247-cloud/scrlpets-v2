@@ -23,6 +23,7 @@ import { getReactionSummary, isSaved } from "@/lib/social/reactions";
 import { getComments } from "@/lib/social/comments";
 import { attachPostFlags, getMoreListingsFrom } from "@/lib/feed/query";
 import { loginHrefFor } from "@/lib/auth/redirect";
+import { parseSponsoredContent } from "@/lib/promotions/types";
 
 type DetailCopy = {
   titleKey: "postDetail" | "reelDetail" | "videoDetail" | "listingDetail" | "productDetail";
@@ -105,6 +106,12 @@ export async function FeedDestinationShell({
     : [null, false, null];
   // F3 / punch list A6: a listing is a gateway into the seller's world.
   const moreListings = isListing ? await getMoreListingsFrom(item) : [];
+  const promoAd = isProduct ? parseSponsoredContent(item.title, item.id) : null;
+  const headingTitle = isProduct
+    ? promoAd?.headline || t(copy.titleKey)
+    : isListing
+      ? item.title || t(copy.titleKey)
+      : t(copy.titleKey);
 
   return (
     // A <div>, not a <main>: every route that renders this now sits inside the
@@ -124,13 +131,23 @@ export async function FeedDestinationShell({
         data-testid="destination-column"
       >
         <div>
-          <p className="eyebrow">{t("surfaceLabel")}</p>
+          <p className="eyebrow">
+            {isProduct ? promoAd?.category || t(copy.titleKey) : t(copy.titleKey)}
+          </p>
           {/* A realm heading is an identity string (§9), so it takes the
               display serif — the same face a brand or an animal name uses. */}
-          <h1 className="font-serif text-display" data-testid="destination-heading">
-            {t(copy.titleKey)}
+          <h1 className="mt-1 font-serif text-display font-normal leading-snug" data-testid="destination-heading">
+            {isListing || isProduct ? (
+              <FormattedBody
+                content={headingTitle}
+                as="span"
+                className="whitespace-pre-wrap"
+                testId="destination-title-text"
+              />
+            ) : (
+              headingTitle
+            )}
           </h1>
-          <p className="mt-2 text-body text-muted-foreground">{t(copy.bodyKey)}</p>
         </div>
 
         <Surface register={register} accent={PANEL_ACCENT[item.type]}>
@@ -143,7 +160,7 @@ export async function FeedDestinationShell({
 
           {(isListing || isProduct) && (
             <div
-              className={`mt-4 rounded-lg border p-3 ${
+              className={`mt-4 rounded-xl border p-3 ${
                 isListing ? "border-primary/30 bg-primary/10" : "border-accent/30 bg-accent/10"
               }`}
               data-testid={isListing ? "listing-detail-summary" : "product-detail-summary"}
@@ -151,32 +168,31 @@ export async function FeedDestinationShell({
               <p className="eyebrow">
                 {isListing ? t("listingSummaryLabel") : t("productSummaryLabel")}
               </p>
-              <p className="mt-1 text-body text-muted-foreground">
-                {isListing ? t("listingSummaryBody") : t("productSummaryBody")}
+              <p className="mt-1 text-meta text-muted-foreground">
+                {isListing
+                  ? t("listingSummaryBody")
+                  : promoAd?.caption || t("productSummaryBody")}
               </p>
             </div>
           )}
 
-          <h2
-            className={cn(
-              "mt-4 leading-snug",
-              isListing ? "font-serif text-title" : "text-title font-semibold",
-            )}
-          >
-            {item.title ? (
-              <FormattedBody
-                content={item.title}
-                as="span"
-                className="whitespace-pre-wrap"
-                testId="destination-title-text"
-              />
-            ) : (
-              t("untitled")
-            )}
-          </h2>
+          {!isListing && !isProduct && (
+            <h2 className="mt-4 text-title font-semibold leading-snug">
+              {item.title ? (
+                <FormattedBody
+                  content={item.title}
+                  as="span"
+                  className="whitespace-pre-wrap"
+                  testId="destination-title-text"
+                />
+              ) : (
+                t("untitled")
+              )}
+            </h2>
+          )}
           <TileMedia
             src={item.mediaUrl || extractFirstEmbedUrl(item.title)}
-            alt={item.title ?? ""}
+            alt={headingTitle}
             variant="player"
             transitionName={realmTransitionName(item.type, item.id)}
           />

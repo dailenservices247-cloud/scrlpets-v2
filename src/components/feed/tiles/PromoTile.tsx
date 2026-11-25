@@ -3,10 +3,7 @@ import { ExternalLink, Globe } from "lucide-react";
 import type { FeedItem } from "@/lib/feed/types";
 import type { PostSocialContext } from "@/lib/social/reactions";
 import { parseSponsoredContent } from "@/lib/promotions/types";
-import { ReactionBar } from "@/components/social/ReactionBar";
-import { FeedCommentSection } from "@/components/social/FeedCommentSection";
 import { ShareButton } from "@/components/share/ShareButton";
-import { loginHrefFor } from "@/lib/auth/redirect";
 import { FormattedBody } from "../FormattedBody";
 import { FeedCardShell } from "../FeedCardShell";
 import { TileMedia } from "../TileMedia";
@@ -15,8 +12,6 @@ import { realmTransitionName } from "@/lib/feed/realm-transition";
 export function PromoTile({
   item,
   canManage,
-  social,
-  signedIn = false,
 }: {
   item: FeedItem;
   canManage?: boolean;
@@ -85,32 +80,19 @@ export function PromoTile({
         </Link>
       </div>
 
-      {/* Social Engagement Bar: Like, Comment, Share */}
-      {social && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
-          <ReactionBar
-            postId={item.id}
-            initialCounts={social.reactions.counts}
-            initialMine={social.reactions.mine}
-            signedIn={signedIn}
-          />
-          <div className="flex items-center gap-1.5">
-            <ShareButton
-              url={`https://scrlpets.com/shop/product/${item.id}`}
-              title={ad.headline}
-              mediaUrl={item.mediaUrl}
-              variant="ghost"
-              showLabel={false}
-            />
-            <FeedCommentSection
-              postId={item.id}
-              initialCount={social.commentCount}
-              signedIn={signedIn}
-              loginHref={loginHrefFor(`/shop/product/${item.id}`)}
-            />
-          </div>
-        </div>
-      )}
+      {/* Sponsored Meta & Share Row (promos are not posts rows, so post-FK reaction/comment bars are omitted) */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+        <span className="text-micro font-medium text-muted-foreground">
+          Featured offer
+        </span>
+        <ShareButton
+          url={`https://scrlpets.com/shop/product/${item.id}`}
+          title={ad.headline}
+          mediaUrl={item.mediaUrl}
+          variant="ghost"
+          showLabel={true}
+        />
+      </div>
     </FeedCardShell>
   );
 }

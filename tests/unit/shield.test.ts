@@ -9,6 +9,8 @@ describe("Deal Room & Escrow Shield", () => {
       "What is the pup's temperament and current weight?",
       "I love the contract terms. Placing my deposit through Scrlpets now!",
       "The adoption fee is $1500 and the carrier fee is $250.",
+      "Our vet clinic email is records@oakridgevet.com for reference.",
+      "You can also follow our kennel account @oakridge_kennels on Scrlpets.",
     ];
 
     for (const msg of messages) {

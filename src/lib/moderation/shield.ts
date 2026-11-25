@@ -24,8 +24,8 @@ export type ShieldVerdict = {
 const OFF_PLATFORM_PATTERNS: { regex: RegExp; label: string }[] = [
   // CashApp cashtags and keywords (e.g. $breeder, cash app). Note: does NOT match currency amounts like $500
   { regex: /(?:\bcash\s*app\b|(?:\s|^)\$[a-zA-Z][a-zA-Z0-9_]{1,19}\b)/i, label: "CashApp" },
-  // Venmo handles and keywords
-  { regex: /\b(?:venmo|@([a-zA-Z0-9_-]{5,30}))\b/i, label: "Venmo" },
+  // Venmo mentions and handles (avoid matching ordinary email addresses or @mentions)
+  { regex: /\bvenmo\b(?:\s*@?[a-zA-Z0-9_-]{2,30})?/i, label: "Venmo" },
   // Zelle keywords and phone/email payment hints
   { regex: /\bzelle\b/i, label: "Zelle" },
   // Wire transfers / Western Union / MoneyGram

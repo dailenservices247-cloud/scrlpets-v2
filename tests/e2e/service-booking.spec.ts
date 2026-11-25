@@ -68,7 +68,7 @@ test("Option A: interactive service booking flow from service card to deal room 
     await modal.locator('input[type="date"]').fill(futureDate);
 
     // Fill animal & notes
-    await modal.locator('input[placeholder*="Meech"]').fill("Thor (Presa Canario, 2 yrs)");
+    await modal.getByTestId("booking-pet-details-input").fill("Thor (Presa Canario, 2 yrs)");
     await modal.locator("textarea").fill("Looking forward to the evaluation camp. High drive working dog.");
 
     // 5. Submit booking request

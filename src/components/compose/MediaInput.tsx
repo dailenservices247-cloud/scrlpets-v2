@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { uploadMedia, type MediaKind } from "@/lib/media/upload";
 import { isVideoUrl } from "@/lib/media/media-kind";
@@ -21,9 +21,18 @@ export function MediaInput({
 }) {
   const t = useTranslations("compose");
   const [preview, setPreview] = useState<string | null>(null);
+  const [previewKind, setPreviewKind] = useState<"image" | "video" | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [warn, setWarn] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (preview?.startsWith("blob:")) {
+        URL.revokeObjectURL(preview);
+      }
+    };
+  }, [preview]);
 
   async function handle(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -31,7 +40,9 @@ export function MediaInput({
     setBusy(true);
     setErr(null);
     setWarn(null);
-    // A18: preview immediately from the local file, before the upload lands.
+    // A18: preview immediately from the local file, preserving true MIME kind
+    // because blob: URLs carry no file extension.
+    setPreviewKind(file.type.startsWith("video/") ? "video" : "image");
     setPreview(URL.createObjectURL(file));
     if (file.type === "video/quicktime") {
       setWarn("compat");
@@ -41,11 +52,15 @@ export function MediaInput({
     if ("error" in res) {
       setErr(res.error);
       setPreview(null);
+      setPreviewKind(null);
       onUploaded(null);
       return;
     }
     onUploaded(res.url, res.kind);
   }
+
+  const showVideoPreview =
+    preview !== null && (previewKind === "video" || (previewKind === null && isVideoUrl(preview)));
 
   return (
     <div className="flex flex-col gap-2">
@@ -73,8 +88,7 @@ export function MediaInput({
         </p>
       )}
       {preview &&
-        (isVideoUrl(preview) || preview.startsWith("blob:") ? (
-           
+        (showVideoPreview ? (
           <video
             src={preview}
             controls

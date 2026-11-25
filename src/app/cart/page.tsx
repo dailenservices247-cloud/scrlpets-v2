@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AppPage } from "@/components/app/AppPage";
+import { PageHeader } from "@/components/primitives/PageHeader";
 import { CartWorkspace } from "@/components/cart/CartDrawer";
 import { getSessionUser } from "@/lib/auth/session";
 import { loginHrefFor } from "@/lib/auth/redirect";
@@ -18,10 +19,13 @@ export default async function CartPage() {
   if (!user) {
     return (
       <AppPage>
-        <header className="px-4 pb-3 pt-6">
-          <p className="eyebrow">Commerce &amp; Supplies</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Shopping Cart</h1>
-        </header>
+        <PageHeader
+          eyebrow="Commerce & Supplies"
+          title="Shopping Cart"
+          backHref="/market?tab=supplies"
+          backLabel="Marketplace"
+          className="px-4 pb-3 pt-6"
+        />
         <section className="px-4 pb-10">
           <div className="premium-panel rounded-2xl p-6 text-center" data-testid="cart-signin-prompt">
             <p className="text-sm text-muted-foreground">
@@ -35,7 +39,7 @@ export default async function CartPage() {
                 Sign In
               </Link>
               <Link
-                href="/market?tab=shop"
+                href="/market?tab=supplies"
                 className="inline-flex min-h-11 items-center justify-center rounded-xl border border-input px-5 text-xs font-semibold text-foreground hover:bg-muted"
               >
                 Browse Shop
@@ -51,15 +55,14 @@ export default async function CartPage() {
 
   return (
     <AppPage>
-      <header className="px-4 pb-3 pt-6">
-        <p className="eyebrow">Commerce &amp; Supplies</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-          Shopping Cart ({cart.itemCount})
-        </h1>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Items are grouped by seller with combined flat-rate shipping and held-payment buyer protection.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Commerce & Supplies"
+        title={`Shopping Cart (${cart.itemCount})`}
+        subtitle="Items are grouped by seller with combined flat-rate shipping and held-payment buyer protection."
+        backHref="/market?tab=supplies"
+        backLabel="Marketplace"
+        className="px-4 pb-3 pt-6"
+      />
       <div className="px-4 pb-12">
         <CartWorkspace initialCart={cart} />
       </div>

@@ -12,6 +12,8 @@ export type ListingMarketplaceDetail = {
   stockQuantity: number | null;
   shippingFeeCents: number;
   fulfillmentOptions: string[];
+  externalUrl: string | null;
+  merchantName: string | null;
 };
 
 export type ListingInquiryContext = {
@@ -32,7 +34,9 @@ export async function getListingMarketplaceDetail(
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("listings")
-    .select("id,seller_id,price_cents,currency,description,category,availability,creature_id,stock_quantity,shipping_fee_cents,fulfillment_options")
+    .select(
+      "id,seller_id,price_cents,currency,description,category,availability,creature_id,stock_quantity,shipping_fee_cents,fulfillment_options,external_url,merchant_name",
+    )
     .eq("id", listingId)
     .maybeSingle();
   if (error) throw error;
@@ -49,6 +53,8 @@ export async function getListingMarketplaceDetail(
     stockQuantity: data.stock_quantity ?? null,
     shippingFeeCents: data.shipping_fee_cents ?? 0,
     fulfillmentOptions: (data.fulfillment_options as string[] | null) ?? ["shipping"],
+    externalUrl: data.external_url ?? null,
+    merchantName: data.merchant_name ?? null,
   };
 }
 

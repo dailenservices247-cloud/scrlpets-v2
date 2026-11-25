@@ -48,7 +48,7 @@ export default async function CartCheckoutPage() {
               Add supply or merch items before starting checkout.
             </p>
             <Link
-              href="/market?tab=shop"
+              href="/market?tab=supplies"
               className="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground"
             >
               Browse Shop

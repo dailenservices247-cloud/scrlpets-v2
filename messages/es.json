@@ -324,24 +324,24 @@
   "detail": {
     "backToFeed": "Volver al feed",
     "bredBy": "Criado por",
-    "surfaceLabel": "Superficie de destino",
+    "surfaceLabel": "Detalle",
     "untitled": "Sin título",
-    "postDetail": "Detalle de publicación",
-    "postDetailBody": "Este es el contexto social de la publicación. Los comentarios y reacciones crecerán aquí sin cambiar el contrato del feed.",
-    "reelDetail": "Modo reel",
-    "reelDetailBody": "Este es el destino de video corto. Un reproductor inmersivo completo puede reemplazar esta base más adelante.",
-    "videoDetail": "Ver video",
-    "videoDetailBody": "Esta es la superficie de video largo para reproducción tipo YouTube, capítulos y comentarios por tiempo más adelante.",
-    "listingDetail": "Detalle del anuncio",
-    "listingDetailBody": "El vendedor, el animal detrás de este anuncio y los registros que ha proporcionado.",
-    "productDetail": "Detalle del producto",
-    "productDetailBody": "Este es el destino de tienda/producto para futuros productos de cuidado recomendados por criadores y promociones.",
+    "postDetail": "Publicación",
+    "postDetailBody": "",
+    "reelDetail": "Reel corto",
+    "reelDetailBody": "",
+    "videoDetail": "Video",
+    "videoDetailBody": "",
+    "listingDetail": "Anuncio del mercado",
+    "listingDetailBody": "Datos del vendedor, perfil del animal y registros proporcionados por el dueño.",
+    "productDetail": "Oferta destacada",
+    "productDetailBody": "Suministros de cuidado, artículos y ofertas de marcas en Scrlpets.",
     "listingActivity": "Ver actividad de anuncio para este animal",
     "animalProfile": "Perfil del animal",
-    "listingSummaryLabel": "Contexto del anuncio",
-    "listingSummaryBody": "Los datos del vendedor y los registros proporcionados por el dueño aparecen abajo.",
-    "productSummaryLabel": "Contexto del producto",
-    "productSummaryBody": "Esta superficie está preparada para productos de cuidado, recomendaciones del vendedor y rutas de tienda sin implicar pago todavía.",
+    "listingSummaryLabel": "Resumen del anuncio",
+    "listingSummaryBody": "Los datos del vendedor, el precio y los registros del dueño aparecen abajo.",
+    "productSummaryLabel": "Detalle de la oferta",
+    "productSummaryBody": "Producto o tienda destacada de este vendedor.",
     "nextAction": "Siguiente acción",
     "visitSeller": "Mira qué más tienen disponible",
     "moreFromSeller": "Más de este vendedor",
@@ -1163,11 +1163,15 @@
     "rows": {
       "profile": {
         "title": "Información del Perfil",
-        "subtitle": "Biografía, nombre de usuario, ubicación e insignia pública de criador"
+        "subtitle": "Nombre visible, biografía, avatar, portada y @usuario público"
       },
       "account": {
-        "title": "Seguridad de la Cuenta",
-        "subtitle": "Correo, contraseña y autenticación en dos pasos (2FA)"
+        "title": "Seguridad de la Cuenta y Datos",
+        "subtitle": "Correo, contraseña, autenticación en dos pasos (2FA), exportación y eliminación"
+      },
+      "connections": {
+        "title": "Cuentas Conectadas y Redes",
+        "subtitle": "Inicios con Google/Apple y canales de YouTube, Facebook, Instagram y TikTok"
       },
       "verification": {
         "title": "Verificación de Identidad",
@@ -1175,15 +1179,15 @@
       },
       "preferences": {
         "title": "Apariencia, Idioma y Región",
-        "subtitle": "Tema, idioma (English/Español), unidades, hora y enfoque de especies"
+        "subtitle": "Tema, idioma (English/Español), unidades, reproducción y accesibilidad"
       },
       "notifications": {
         "title": "Notificaciones y Alertas",
         "subtitle": "Mensajes directos, actualizaciones de pago retenido, aniversarios y sonidos"
       },
       "privacy": {
-        "title": "Privacidad y Visibilidad",
-        "subtitle": "Privacidad del árbol genealógico y confirmaciones de lectura"
+        "title": "Privacidad y Bloqueados",
+        "subtitle": "Privacidad del árbol genealógico, confirmaciones de lectura y cuentas bloqueadas"
       },
       "payouts": {
         "title": "Pagos de Vendedor y Custodia",
@@ -1191,15 +1195,15 @@
       },
       "subscription": {
         "title": "Membresía y Plan",
-        "subtitle": "Planes de Criador Pro, cuotas mensuales y métodos de pago"
+        "subtitle": "Niveles de descuento de comisión para vendedores y control de pausa"
       },
       "referrals": {
         "title": "Referencias y Recompensas",
-        "subtitle": "Invite a otros criadores y gane créditos para su membresía"
+        "subtitle": "Invite a otros criadores y gane 250 puntos por conversión"
       },
       "animalLegality": {
         "title": "Legalidad Estatutaria de Animales",
-        "subtitle": "Marco integral federal, Ohio ORC 935 y ordenanzas municipales"
+        "subtitle": "Niveles estatutarios federales, estatales y locales para animales de compañía y exóticos"
       },
       "guidelines": {
         "title": "Normas de la Comunidad",

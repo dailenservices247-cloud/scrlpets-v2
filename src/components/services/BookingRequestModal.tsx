@@ -148,7 +148,7 @@ export function BookingRequestModal({
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
             {service.bookingNotice && (
-              <div className="flex gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+              <div className="flex gap-2.5 rounded-xl border border-amber-700/35 bg-amber-500/12 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:text-amber-300">
                 <ShieldAlert className="size-4 shrink-0 mt-0.5" />
                 <span>{service.bookingNotice}</span>
               </div>
@@ -340,9 +340,10 @@ export function BookingRequestModal({
                   <span>Pet / Animal (Optional)</span>
                 </label>
                 <input
-                  placeholder="e.g. Meech (Presa Canario, 18 months)"
+                  placeholder="e.g. Bella (Golden Retriever, 2 years)"
                   value={creatureName}
                   onChange={(e) => setCreatureName(e.target.value)}
+                  data-testid="booking-pet-details-input"
                   className="min-h-11 w-full rounded-xl border border-input bg-transparent px-3 text-sm text-foreground"
                 />
               </div>
@@ -368,11 +369,11 @@ export function BookingRequestModal({
 
             {service.depositRequired && (
               <div className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs text-foreground">
-                <span className="font-semibold text-brand-link">Booking Deposit: </span>
+                <span className="font-semibold text-brand-link">Booking Deposit Term: </span>
                 {service.depositAmountCents
                   ? formatPrice(service.depositAmountCents, service.currency)
-                  : "Stated upon confirmation"}{" "}
-                (held securely under buyer protection upon acceptance).
+                  : "Agreed upon acceptance"}{" "}
+                (no online charge is collected when sending this request; payment terms are confirmed with the provider).
               </div>
             )}
 

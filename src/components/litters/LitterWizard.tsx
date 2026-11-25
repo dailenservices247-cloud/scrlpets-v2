@@ -471,10 +471,12 @@ export function LitterWizard({
                   </div>
                 )}
 
-                <ColorGeneticsForecaster
-                  sireName={selectedSire?.name ?? "Sire"}
-                  damName={selectedDam?.name ?? "Dam"}
-                />
+                {basics.species === "dog" && (
+                  <ColorGeneticsForecaster
+                    sireName={selectedSire?.name ?? "Sire"}
+                    damName={selectedDam?.name ?? "Dam"}
+                  />
+                )}
               </div>
             )}
 

@@ -260,7 +260,7 @@ export function CartWorkspace({
           Browse supplies, nutrition, and gear from verified merchants on Scrlpets Market.
         </p>
         <Link
-          href="/market?tab=shop"
+          href="/market?tab=supplies"
           onClick={onNavigate}
           className="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-90"
         >

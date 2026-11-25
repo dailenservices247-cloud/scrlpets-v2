@@ -55,7 +55,7 @@ export function SellerListingsPanel({ listings }: { listings: SellerListing[] })
           <h2 className="mt-1 text-lg font-semibold">{t("listingsTitle")}</h2>
         </div>
         <Link
-          href="/compose?kind=listing"
+          href="/compose?mode=listing"
           className="rounded-lg border border-primary/50 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-brand-link hover:bg-primary/20"
         >
           + New Listing

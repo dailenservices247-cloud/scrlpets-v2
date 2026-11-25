@@ -101,6 +101,8 @@ export function ListingForm(props: ListingFormProps) {
   const [merchantName, setMerchantName] = useState("");
   const [externalSku, setExternalSku] = useState("");
   const [externalUrl, setExternalUrl] = useState("");
+  const [stockQuantity, setStockQuantity] = useState("");
+  const [shippingFee, setShippingFee] = useState("");
   const [saleMode, setSaleMode] = useState<"direct_checkout" | "contract_escrow">("direct_checkout");
   const [pendingGalleryPhotos, setPendingGalleryPhotos] = useState<
     { url: string; caption: string }[]
@@ -115,11 +117,14 @@ export function ListingForm(props: ListingFormProps) {
     lookupSpeciesProfile(category) ??
     (title ? lookupSpeciesProfile(title) : null);
 
-  // Escrow & payout calculations
+  // Two-sided held-payment fee schedule: 3% buyer protection fee (capped at $150),
+  // 5% standard seller fee (2.5% for Pro sellers).
   const parsedPrice = parseFloat(price.replace(/[^0-9.]/g, ""));
   const hasValidPrice = !isNaN(parsedPrice) && parsedPrice > 0;
-  const platformFee = hasValidPrice ? parsedPrice * 0.05 : 0;
-  const netPayout = hasValidPrice ? parsedPrice - platformFee : 0;
+  const buyerFee = hasValidPrice ? Math.min(parsedPrice * 0.03, 150) : 0;
+  const buyerTotal = hasValidPrice ? parsedPrice + buyerFee : 0;
+  const sellerFee = hasValidPrice ? parsedPrice * 0.05 : 0;
+  const netPayout = hasValidPrice ? parsedPrice - sellerFee : 0;
 
   const parsedDeposit = parseFloat(depositPercent);
   const hasDeposit =
@@ -143,6 +148,8 @@ export function ListingForm(props: ListingFormProps) {
     if (merchantName) fd.set("merchantName", merchantName);
     if (externalSku) fd.set("externalSku", externalSku);
     if (externalUrl) fd.set("externalUrl", externalUrl);
+    if (stockQuantity.trim()) fd.set("stockQuantity", stockQuantity.trim());
+    if (shippingFee.trim()) fd.set("shippingFee", shippingFee.trim());
     fd.set("saleMode", creatureId ? "contract_escrow" : saleMode);
     let res;
     let createdId: string | undefined;
@@ -264,24 +271,29 @@ export function ListingForm(props: ListingFormProps) {
           </div>
         </div>
 
-        {/* Real-time Escrow & Net Payout Breakdown */}
+        {/* Real-time Held-Payment & Net Payout Breakdown */}
         {hasValidPrice && (
           <div className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-2 text-xs">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span>Buyer Total:</span>
+              <span>Listing Price:</span>
               <span className="font-semibold text-foreground">
                 ${parsedPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <span>Buyer Protection Guarantee (5%):</span>
-              </span>
+              <span>Buyer Protection Fee (3%, $150 cap · paid by buyer):</span>
               <span>
-                -${platformFee.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                +${buyerFee.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {" "}(${buyerTotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} total)
               </span>
             </div>
-            <div className="flex items-center justify-between pt-1 border-t border-border/50 font-medium">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span>Standard Seller Fee (5% · 2.5% Pro):</span>
+              <span>
+                -${sellerFee.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </div>
+            <div className="flex items-center justify-between border-t border-border/50 pt-1 font-medium">
               <span className="text-foreground">Estimated Net Direct Deposit:</span>
               <span className="font-bold text-brand-link">
                 ${netPayout.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -489,19 +501,19 @@ export function ListingForm(props: ListingFormProps) {
           {sellerSource === "merchant" && (
             <div className="grid gap-2 pt-1 sm:grid-cols-2">
               <input
-                className="rounded border border-input bg-transparent p-2 text-sm"
-                placeholder="Merchant name (e.g. Chewy, Petco, Local Store)"
+                className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm"
+                placeholder="Merchant / Storefront name (optional)"
                 value={merchantName}
                 onChange={(e) => setMerchantName(e.target.value)}
               />
               <input
-                className="rounded border border-input bg-transparent p-2 text-sm"
+                className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm"
                 placeholder="Product SKU / Barcode"
                 value={externalSku}
                 onChange={(e) => setExternalSku(e.target.value)}
               />
               <input
-                className="rounded border border-input bg-transparent p-2 text-sm sm:col-span-2"
+                className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm sm:col-span-2"
                 placeholder="External Catalog / Purchase URL (optional)"
                 type="url"
                 value={externalUrl}
@@ -510,12 +522,41 @@ export function ListingForm(props: ListingFormProps) {
             </div>
           )}
 
+          <div className="grid gap-2 pt-1 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              <span>Stock quantity (optional)</span>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                inputMode="numeric"
+                className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm text-foreground"
+                placeholder="Leave blank for made-to-order"
+                value={stockQuantity}
+                onChange={(e) => setStockQuantity(e.target.value)}
+                data-testid="listing-stock-quantity"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              <span>Flat shipping fee USD (optional)</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm text-foreground"
+                placeholder="0.00 (Free shipping)"
+                value={shippingFee}
+                onChange={(e) => setShippingFee(e.target.value)}
+                data-testid="listing-shipping-fee"
+              />
+            </label>
+          </div>
+
           <div className="pt-1">
             <label className="mb-1 block text-xs text-muted-foreground">Checkout Flow</label>
             <select
               value={saleMode}
               onChange={(e) => setSaleMode(e.target.value as "direct_checkout" | "contract_escrow")}
-              className="w-full rounded border border-input bg-transparent p-2 text-xs"
+              className="min-h-10 w-full rounded-xl border border-input bg-card px-3 py-2 text-xs text-foreground"
             >
               <option value="direct_checkout">Direct Checkout (Instant Purchase)</option>
               <option value="contract_escrow">Protected Contract &amp; Held Deposit</option>
@@ -596,7 +637,7 @@ export function ListingForm(props: ListingFormProps) {
       {/* Statutory Advisory Disclaimer */}
       {!isProhibited && compliance.disclaimer && (
         <div
-          className="rounded-xl border border-amber-600/40 bg-amber-600/10 p-3 text-xs text-amber-500"
+          className="rounded-xl border border-amber-700/40 bg-amber-500/12 p-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
           data-testid="compliance-disclaimer"
         >
           <div className="flex items-center gap-1.5 font-semibold">

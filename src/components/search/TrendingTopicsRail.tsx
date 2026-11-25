@@ -4,7 +4,7 @@ import { getTrendingTopics, formatTopicQuery, type TrendingTopic } from "@/lib/s
 
 export function TrendingTopicsRail({
   selectedTag,
-  title = "Trending Community Topics",
+  title = "Popular Topics",
 }: {
   selectedTag?: string;
   title?: string;
@@ -18,7 +18,6 @@ export function TrendingTopicsRail({
           <TrendingUp className="size-3.5 text-brand-link" aria-hidden />
           <span>{title}</span>
         </div>
-        <span className="text-micro text-muted-foreground/80">Updated live</span>
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1.5 pt-0.5 no-scrollbar scroll-smooth">
@@ -36,11 +35,16 @@ export function TrendingTopicsRail({
               data-testid={`topic-pill-${t.tag.replace("#", "")}`}
             >
               {t.hot && (
-                <Flame className={`size-3 shrink-0 ${isSelected ? "text-primary-foreground" : "text-amber-500"}`} />
+                <Flame
+                  className={`size-3 shrink-0 ${
+                    isSelected
+                      ? "text-primary-foreground"
+                      : "text-amber-700 dark:text-amber-400"
+                  }`}
+                />
               )}
-              <span className={isSelected ? "font-semibold" : "font-medium text-foreground"}>{t.tag}</span>
-              <span className={`text-micro ${isSelected ? "opacity-90" : "text-muted-foreground"}`}>
-                {t.count > 999 ? `${(t.count / 1000).toFixed(1)}k` : t.count}
+              <span className={isSelected ? "font-semibold" : "font-medium text-foreground"}>
+                {t.tag}
               </span>
             </Link>
           );

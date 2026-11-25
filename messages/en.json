@@ -324,24 +324,24 @@
   "detail": {
     "backToFeed": "Back to feed",
     "bredBy": "Bred by",
-    "surfaceLabel": "Destination surface",
+    "surfaceLabel": "Detail",
     "untitled": "Untitled",
-    "postDetail": "Post detail",
-    "postDetailBody": "This is the social post context. Comments and reactions build here without changing the feed contract.",
-    "reelDetail": "Reel mode",
-    "reelDetailBody": "This is the short-form destination. A full immersive player can replace this shell later.",
+    "postDetail": "Community post",
+    "postDetailBody": "",
+    "reelDetail": "Short video reel",
+    "reelDetailBody": "",
     "videoDetail": "Watch video",
-    "videoDetailBody": "This is the long-form watch surface for YouTube-style playback, chapters, and time-aware comments later.",
-    "listingDetail": "Listing detail",
-    "listingDetailBody": "The seller, the animal behind this listing, and the records they have provided.",
-    "productDetail": "Product detail",
-    "productDetailBody": "This is the shop/product destination for future breeder-recommended care products and promos.",
+    "videoDetailBody": "",
+    "listingDetail": "Marketplace listing",
+    "listingDetailBody": "Seller details, animal identity, and owner-provided records.",
+    "productDetail": "Featured offer",
+    "productDetailBody": "Care supplies, merch, and brand offers shared on Scrlpets.",
     "listingActivity": "View listing activity for this animal",
     "animalProfile": "Animal profile",
-    "listingSummaryLabel": "Listing context",
-    "listingSummaryBody": "Seller details and any records the owner has provided appear below.",
-    "productSummaryLabel": "Product context",
-    "productSummaryBody": "This surface is prepared for care products, seller recommendations, and shop paths without implying checkout yet.",
+    "listingSummaryLabel": "Listing details",
+    "listingSummaryBody": "Seller profile, pricing, and owner-provided records appear below.",
+    "productSummaryLabel": "Offer details",
+    "productSummaryBody": "Highlighted product or storefront offer from this seller.",
     "nextAction": "Next action",
     "visitSeller": "See what else they have going on",
     "moreFromSeller": "More from this seller",
@@ -1163,11 +1163,15 @@
     "rows": {
       "profile": {
         "title": "Profile Information",
-        "subtitle": "Bio, handle, location, and breeder public badge"
+        "subtitle": "Display name, bio, avatar, cover photo, and public @username"
       },
       "account": {
-        "title": "Account Security",
-        "subtitle": "Email, password, and two-factor authentication (2FA)"
+        "title": "Account Security & Data",
+        "subtitle": "Email, password, two-factor authentication (2FA), data export, and account deletion"
+      },
+      "connections": {
+        "title": "Connected Accounts & Social",
+        "subtitle": "Linked Google/Apple logins and YouTube, Facebook, Instagram, and TikTok channels"
       },
       "verification": {
         "title": "Identity Verification",
@@ -1175,15 +1179,15 @@
       },
       "preferences": {
         "title": "Appearance, Language & Regional",
-        "subtitle": "Theme mode, language (English/Español), units, time, and species focus"
+        "subtitle": "Theme mode, language (English/Español), units, autoplay, and accessibility"
       },
       "notifications": {
         "title": "Notifications & Alerts",
         "subtitle": "Direct messages, held payment updates, gotcha days, and sounds"
       },
       "privacy": {
-        "title": "Privacy & Visibility",
-        "subtitle": "Pedigree lineage tree privacy and reciprocal read receipts"
+        "title": "Privacy & Blocked Accounts",
+        "subtitle": "Lineage tree privacy, read receipts, and blocked user management"
       },
       "payouts": {
         "title": "Seller Payouts & Held Payments",
@@ -1191,15 +1195,15 @@
       },
       "subscription": {
         "title": "Membership & Plan",
-        "subtitle": "Pro Breeder tiers, monthly quotas, and payment methods"
+        "subtitle": "Seller fee discount tiers and subscription pause controls"
       },
       "referrals": {
         "title": "Referrals & Rewards",
-        "subtitle": "Invite fellow breeders and earn credits toward subscription"
+        "subtitle": "Invite fellow breeders and earn 250 Pack Points per conversion"
       },
       "animalLegality": {
         "title": "Statutory Animal Legality",
-        "subtitle": "Comprehensive federal, Ohio ORC 935, and municipal companion matrix"
+        "subtitle": "Federal, state, and local companion & exotic animal statutory tiers"
       },
       "guidelines": {
         "title": "Community Guidelines",

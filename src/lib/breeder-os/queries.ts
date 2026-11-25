@@ -168,7 +168,7 @@ export async function getReadiness(
     { key: "program", done: programApproved, href: "/settings/verification" },
     { key: "animals", done: roster.length > 0, href: "/compose" },
     { key: "records", done: roster.some((a) => a.hasRecords), href: roster[0] ? `/c/${roster[0].slug}` : "/compose" },
-    { key: "listing", done: listings.length > 0, href: "/compose?kind=listing" },
+    { key: "listing", done: listings.length > 0, href: "/compose?mode=listing" },
   ];
 }
 

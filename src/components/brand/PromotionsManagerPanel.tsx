@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   ExternalLink,
@@ -12,7 +12,6 @@ import {
   Tag,
 } from "lucide-react";
 import type { MyPromoCampaign } from "@/lib/promotions/queries";
-import { createSponsoredCampaignAction } from "@/lib/promotions/actions";
 import { cn } from "@/lib/utils";
 
 type BrandOption = { id: string; name: string };
@@ -85,9 +84,7 @@ export function PromotionsManagerPanel({
     "https://images.unsplash.com/photo-1544568100-847a948585b9?auto=format&fit=crop&w=1200&q=80"
   );
   const [tier, setTier] = useState<"starter" | "growth" | "pro" | "elite">("growth");
-  const [isPending, startTransition] = useTransition();
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const applyPreset = (presetId: string) => {
     const p = OBJECTIVE_PRESETS.find((item) => item.id === presetId);
@@ -99,31 +96,11 @@ export function PromotionsManagerPanel({
     setCtaText(p.cta);
   };
 
-  const handleLaunch = () => {
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    startTransition(async () => {
-      const res = await createSponsoredCampaignAction({
-        brandId: selectedBrandId || null,
-        caption,
-        headline,
-        category,
-        ctaText,
-        destinationUrl,
-        mediaUrl,
-        actionLinkText,
-        tier,
-      });
-      if (!res.ok) {
-        setErrorMsg(res.error || "Failed to launch campaign.");
-      } else {
-        setSuccessMsg("Campaign funded & live in feed!");
-        setTimeout(() => {
-          setIsOpen(false);
-          setSuccessMsg(null);
-        }, 1500);
-      }
-    });
+  const handleSaveDraft = () => {
+    const selectedTier = BUDGET_TIERS.find((b) => b.id === tier);
+    setSavedNotice(
+      `Creative draft previewed (${selectedTier?.label ?? tier}, ${selectedTier?.price ?? ""}). Self-serve Stripe Ad billing is queued for the upcoming payments wave.`,
+    );
   };
 
   return (
@@ -132,28 +109,28 @@ export function PromotionsManagerPanel({
       <div className="premium-panel flex flex-col justify-between gap-4 rounded-2xl p-5 sm:flex-row sm:items-center">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="grid size-9 place-items-center rounded-xl bg-accent/15 text-accent">
+            <span className="grid size-9 place-items-center rounded-xl bg-amber-500/15 text-amber-800 dark:bg-accent/15 dark:text-accent">
               <Megaphone className="size-5" aria-hidden />
             </span>
             <div>
-              <p className="eyebrow">Meta-Style Ad Studio</p>
+              <p className="eyebrow">Sponsored Creative Studio</p>
               <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                Sponsored Campaigns & Paid Promos
+                Sponsored Campaigns &amp; Promos
               </h2>
             </div>
           </div>
           <p className="max-w-xl text-xs text-muted-foreground">
-            Launch Facebook-style sponsored ads into user feeds for pet supplies, grooming/training
-            services, kennel announcements, or external apps. Paid per campaign with targeted impressions.
+            Design and preview feed-ready sponsored ad cards for supplies, services, or kennel
+            launches. Paid self-serve ad checkout opens once online Stripe billing is enabled.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setIsOpen((v) => !v)}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent/20 px-4 text-sm font-semibold text-accent shadow-xs transition hover:bg-accent/30"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-700/35 bg-amber-500/15 px-4 text-sm font-semibold text-amber-900 shadow-xs transition hover:bg-amber-500/25 dark:border-accent/40 dark:bg-accent/20 dark:text-accent dark:hover:bg-accent/30"
           data-testid="create-ad-button"
         >
-          {isOpen ? "Close studio" : "Create sponsored ad"}
+          {isOpen ? "Close studio" : "Preview ad studio"}
           {!isOpen && <Plus className="size-4" />}
         </button>
       </div>
@@ -408,22 +385,23 @@ export function PromotionsManagerPanel({
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-2">
-                {errorMsg && (
-                  <p className="text-xs font-medium text-destructive mb-2">{errorMsg}</p>
-                )}
-                {successMsg && (
-                  <p className="text-xs font-medium text-accent mb-2">{successMsg}</p>
+              <div className="pt-2 space-y-2">
+                {savedNotice && (
+                  <p
+                    className="rounded-xl border border-amber-700/35 bg-amber-500/12 p-3 text-xs font-medium text-amber-900 dark:border-accent/40 dark:bg-accent/15 dark:text-accent"
+                    role="status"
+                  >
+                    {savedNotice}
+                  </p>
                 )}
                 <button
                   type="button"
-                  disabled={isPending}
-                  onClick={handleLaunch}
-                  className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-5 font-semibold text-accent-foreground shadow-md transition hover:bg-accent/90 disabled:opacity-50"
+                  onClick={handleSaveDraft}
+                  className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground shadow-md transition hover:bg-primary/90"
                   data-testid="launch-campaign-button"
                 >
                   <Rocket className="size-4" />
-                  {isPending ? "Processing payment & launching..." : `Pay ${BUDGET_TIERS.find((b) => b.id === tier)?.price} & Launch Campaign`}
+                  Preview Draft ({BUDGET_TIERS.find((b) => b.id === tier)?.price} tier · Billing opening soon)
                 </button>
               </div>
             </div>
