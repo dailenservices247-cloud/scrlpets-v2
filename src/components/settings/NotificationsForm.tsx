@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Bell, MessageSquare, ShieldCheck, Sparkles, Volume2, Check } from "lucide-react";
 import { saveNotificationSettings } from "@/lib/settings/actions";
-import { cn } from "@/lib/utils";
+import { SwitchControl } from "@/components/primitives/SwitchControl";
 
 export function NotificationsForm({
   initialMessages = true,
@@ -16,6 +17,7 @@ export function NotificationsForm({
   initialPackActivity?: boolean;
   initialSounds?: boolean;
 }) {
+  const router = useRouter();
   const [messages, setMessages] = useState(initialMessages);
   const [milestones, setMilestones] = useState(initialMilestones);
   const [packActivity, setPackActivity] = useState(initialPackActivity);
@@ -34,6 +36,7 @@ export function NotificationsForm({
     startTransition(async () => {
       await saveNotificationSettings(fd);
       setSavedNotice(true);
+      router.refresh();
       setTimeout(() => setSavedNotice(false), 3000);
     });
   }
@@ -42,7 +45,7 @@ export function NotificationsForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-6" data-testid="notifications-form">
       {savedNotice && (
         <div
-          className="flex items-center gap-2 rounded-xl border border-secondary/40 bg-secondary/15 p-3.5 text-xs font-semibold text-secondary-foreground"
+          className="flex items-center gap-2 rounded-xl border border-secondary/45 bg-secondary/20 p-3.5 text-xs font-semibold text-brand-spine"
           role="status"
         >
           <Check className="size-4 shrink-0" />
@@ -74,7 +77,7 @@ export function NotificationsForm({
       <section className="premium-panel rounded-2xl p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-start gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary/15 text-secondary-foreground">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary/15 text-brand-spine">
               <MessageSquare className="size-4.5" />
             </span>
             <div>
@@ -84,24 +87,12 @@ export function NotificationsForm({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setMessages(!messages)}
-            role="switch"
-            aria-checked={messages}
-            className={cn(
-              "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 focus:outline-hidden",
-              messages ? "bg-primary" : "bg-muted"
-            )}
-            data-testid="toggle-messages-notif"
-          >
-            <span
-              className={cn(
-                "inline-block size-5 transform rounded-full bg-white shadow-xs transition duration-200",
-                messages ? "translate-x-5.5" : "translate-x-0.5"
-              )}
-            />
-          </button>
+          <SwitchControl
+            checked={messages}
+            onCheckedChange={setMessages}
+            label="Direct Messages & Deal Room Inquiries"
+            testId="toggle-messages-notif"
+          />
         </div>
       </section>
 
@@ -109,7 +100,7 @@ export function NotificationsForm({
       <section className="premium-panel rounded-2xl p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-start gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent-foreground">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-amber-500/15 text-amber-900 dark:bg-accent/15 dark:text-accent">
               <Sparkles className="size-4.5" />
             </span>
             <div>
@@ -119,24 +110,12 @@ export function NotificationsForm({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setMilestones(!milestones)}
-            role="switch"
-            aria-checked={milestones}
-            className={cn(
-              "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 focus:outline-hidden",
-              milestones ? "bg-primary" : "bg-muted"
-            )}
-            data-testid="toggle-milestones-notif"
-          >
-            <span
-              className={cn(
-                "inline-block size-5 transform rounded-full bg-white shadow-xs transition duration-200",
-                milestones ? "translate-x-5.5" : "translate-x-0.5"
-              )}
-            />
-          </button>
+          <SwitchControl
+            checked={milestones}
+            onCheckedChange={setMilestones}
+            label="Pet Milestones & Health Care Reminders"
+            testId="toggle-milestones-notif"
+          />
         </div>
       </section>
 
@@ -154,24 +133,12 @@ export function NotificationsForm({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setPackActivity(!packActivity)}
-            role="switch"
-            aria-checked={packActivity}
-            className={cn(
-              "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 focus:outline-hidden",
-              packActivity ? "bg-primary" : "bg-muted"
-            )}
-            data-testid="toggle-pack-notif"
-          >
-            <span
-              className={cn(
-                "inline-block size-5 transform rounded-full bg-white shadow-xs transition duration-200",
-                packActivity ? "translate-x-5.5" : "translate-x-0.5"
-              )}
-            />
-          </button>
+          <SwitchControl
+            checked={packActivity}
+            onCheckedChange={setPackActivity}
+            label="Pack Activity & Mentions"
+            testId="toggle-pack-notif"
+          />
         </div>
       </section>
 
@@ -185,28 +152,16 @@ export function NotificationsForm({
             <div>
               <h2 className="text-sm font-bold text-foreground">In-App Notification Sounds</h2>
               <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                Play subtle sound chime when receiving incoming deal inquiries and messages.
+                Play subtle sound alert indicators when receiving incoming deal inquiries and messages.
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setSounds(!sounds)}
-            role="switch"
-            aria-checked={sounds}
-            className={cn(
-              "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 focus:outline-hidden",
-              sounds ? "bg-primary" : "bg-muted"
-            )}
-            data-testid="toggle-sounds-notif"
-          >
-            <span
-              className={cn(
-                "inline-block size-5 transform rounded-full bg-white shadow-xs transition duration-200",
-                sounds ? "translate-x-5.5" : "translate-x-0.5"
-              )}
-            />
-          </button>
+          <SwitchControl
+            checked={sounds}
+            onCheckedChange={setSounds}
+            label="In-App Notification Sounds"
+            testId="toggle-sounds-notif"
+          />
         </div>
       </section>
 
@@ -217,7 +172,7 @@ export function NotificationsForm({
           className="min-h-11 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-xs transition hover:opacity-90 disabled:opacity-50"
           data-testid="save-notifications-btn"
         >
-          {pending ? "Saving..." : "Save Preferences"}
+          {pending ? "Saving..." : "Save Notifications"}
         </button>
       </div>
     </form>

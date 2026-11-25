@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Bell, PlayCircle, Search, ShoppingBag } from "lucide-react";
+import { Bell, Search, ShoppingBag, Tv } from "lucide-react";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { cn } from "@/lib/utils";
 
 export function AppHeader({
   signedIn,
@@ -16,10 +17,18 @@ export function AppHeader({
 }) {
   return (
     <header
-      className="border-b border-border/80 bg-background/88 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl"
+      className={cn(
+        "border-b border-border/80 bg-background/88 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl",
+        signedIn && !children ? "lg:hidden" : "",
+      )}
       data-testid="app-header"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div
+        className={cn(
+          "flex items-center justify-between gap-2",
+          signedIn && children ? "lg:hidden" : "",
+        )}
+      >
         <Link
           href="/"
           aria-label="Scrlpets home"
@@ -35,7 +44,7 @@ export function AppHeader({
             aria-label="Watch"
             data-testid="header-watch"
           >
-            <PlayCircle className="size-4" aria-hidden />
+            <Tv className="size-4" aria-hidden />
           </Link>
           <Link
             href="/cart"
@@ -82,7 +91,7 @@ export function AppHeader({
           {signedIn ? null : (
             <Link
               href="/login"
-              className="pl-1 text-sm font-medium text-brand-link underline"
+              className="pl-1 text-ui font-medium text-brand-link underline"
               data-testid="signin-cta"
             >
               Sign in
@@ -90,7 +99,7 @@ export function AppHeader({
           )}
         </div>
       </div>
-      {children ? <div className="mt-3">{children}</div> : null}
+      {children ? <div className={cn(signedIn ? "lg:mt-0 mt-3" : "mt-3")}>{children}</div> : null}
     </header>
   );
 }

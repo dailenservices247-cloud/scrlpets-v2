@@ -68,3 +68,26 @@ export type NotificationPreferences = {
   sounds: boolean;
   orders: boolean;
 };
+
+export function parseNotificationsCookie(raw?: string | null): NotificationPreferences {
+  const defaults: NotificationPreferences = {
+    messages: true,
+    milestones: true,
+    packActivity: true,
+    sounds: true,
+    orders: true,
+  };
+  if (!raw) return defaults;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return {
+      messages: typeof parsed.messages === "boolean" ? parsed.messages : true,
+      milestones: typeof parsed.milestones === "boolean" ? parsed.milestones : true,
+      packActivity: typeof parsed.packActivity === "boolean" ? parsed.packActivity : true,
+      sounds: typeof parsed.sounds === "boolean" ? parsed.sounds : true,
+      orders: true,
+    };
+  } catch {
+    return defaults;
+  }
+}

@@ -138,14 +138,15 @@ export function PersonaSwitcher({
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-input px-3 text-xs font-medium text-foreground transition hover:bg-muted/60"
             >
               <ExternalLink className="size-3.5 text-muted-foreground" aria-hidden />
-              View Page
+              View Brand Page
             </Link>
             <Link
-              href="/brand-os"
+              href={`/u/${profile.username}`}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-input px-3 text-xs font-medium text-foreground transition hover:bg-muted/60"
+              data-testid="menu-personal-profile-link"
             >
-              <Building2 className="size-3.5 text-muted-foreground" aria-hidden />
-              Brand OS
+              <UserRound className="size-3.5 text-muted-foreground" aria-hidden />
+              Personal Profile
             </Link>
           </div>
         </div>
@@ -219,37 +220,6 @@ export function PersonaSwitcher({
           </div>
 
           <div className="mt-2.5 space-y-2">
-            {/* If a brand is active, allow switching back to personal directly from list */}
-            {isBrandActive && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/60 p-2.5 transition hover:bg-background">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary/30 text-secondary-foreground font-semibold text-xs">
-                    {personalDisplayName.slice(0, 1).toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold">{personalDisplayName}</p>
-                    <p className="truncate text-micro text-muted-foreground">
-                      @{profile.username} · Personal
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleSwitch(null)}
-                  disabled={isPending}
-                  className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-input px-2.5 text-xs font-medium text-foreground transition hover:bg-muted/80 disabled:opacity-50"
-                  data-testid="switch-to-personal-row"
-                >
-                  {isPending && switchingTarget === "personal" ? (
-                    <Loader2 className="size-3 opacity-70" />
-                  ) : (
-                    <ArrowLeftRight className="size-3" aria-hidden />
-                  )}
-                  Switch
-                </button>
-              </div>
-            )}
-
             {/* List of brands */}
             {(showAllBrands ? brands : brands.slice(0, 2)).map((brand) => {
               const isActive = brand.id === activeBrandId;
@@ -297,15 +267,7 @@ export function PersonaSwitcher({
                     </div>
                   </div>
 
-                  {isActive ? (
-                    <Link
-                      href={`/b/${brand.slug}`}
-                      className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-input px-2.5 text-xs font-medium text-foreground transition hover:bg-muted/80"
-                    >
-                      <ExternalLink className="size-3 text-muted-foreground" />
-                      Page
-                    </Link>
-                  ) : (
+                  {!isActive && (
                     <button
                       type="button"
                       onClick={() => handleSwitch(brand.id)}
@@ -335,10 +297,10 @@ export function PersonaSwitcher({
               Create brand page
             </Link>
             <Link
-              href="/brand-os"
+              href={`/u/${profile.username}`}
               className="font-medium text-brand-link hover:underline"
             >
-              Brand OS →
+              Personal Profile →
             </Link>
           </div>
         </div>

@@ -2,23 +2,43 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { GitFork, Eye, ShieldCheck, Scale, ArrowRight, Check } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { GitFork, Eye, ShieldCheck, Scale, ArrowRight, Check, UserX } from "lucide-react";
 import type { TreePrivacy } from "@/lib/tree/queries";
 import { setTreePrivacy } from "@/lib/tree/actions";
 import { setReadReceipts } from "@/lib/messaging/actions";
+import { setBlock } from "@/lib/social/actions";
+import { SwitchControl } from "@/components/primitives/SwitchControl";
 import { cn } from "@/lib/utils";
+
+export type BlockedAccountRow = {
+  id: string;
+  username: string;
+  displayName: string | null;
+};
 
 export function PrivacyForm({
   initialTreePrivacy = "public",
   initialReadReceipts = true,
+  initialBlockedAccounts = [],
 }: {
   initialTreePrivacy?: TreePrivacy;
   initialReadReceipts?: boolean;
+  initialBlockedAccounts?: BlockedAccountRow[];
 }) {
+  const router = useRouter();
   const [treePrivacy, setTreePrivacyState] = useState<TreePrivacy>(initialTreePrivacy);
   const [readReceipts, setReadReceiptsState] = useState(initialReadReceipts);
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [blockedAccounts, setBlockedAccounts] = useState<BlockedAccountRow[]>(
+    initialBlockedAccounts,
+  );
+  const [noticeText, setNoticeText] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  function showNotice(msg: string) {
+    setNoticeText(msg);
+    setTimeout(() => setNoticeText(null), 3000);
+  }
 
   function handleTreePrivacyChange(value: TreePrivacy) {
     setTreePrivacyState(value);
@@ -26,8 +46,7 @@ export function PrivacyForm({
       const fd = new FormData();
       fd.set("treePrivacy", value);
       await setTreePrivacy(fd);
-      setSavedNotice(true);
-      setTimeout(() => setSavedNotice(false), 3000);
+      showNotice("Privacy preferences updated.");
     });
   }
 
@@ -36,20 +55,30 @@ export function PrivacyForm({
     setReadReceiptsState(next);
     startTransition(async () => {
       await setReadReceipts(next);
-      setSavedNotice(true);
-      setTimeout(() => setSavedNotice(false), 3000);
+      showNotice("Privacy preferences updated.");
+    });
+  }
+
+  function handleUnblock(account: BlockedAccountRow) {
+    startTransition(async () => {
+      const res = await setBlock(account.id, false);
+      if (res.ok) {
+        setBlockedAccounts((prev) => prev.filter((item) => item.id !== account.id));
+        showNotice(`Unblocked @${account.username}.`);
+        router.refresh();
+      }
     });
   }
 
   return (
     <div className="flex flex-col gap-6" data-testid="privacy-settings-form">
-      {savedNotice && (
+      {noticeText && (
         <div
-          className="flex items-center gap-2 rounded-xl border border-secondary/40 bg-secondary/15 p-3.5 text-xs font-semibold text-secondary-foreground"
+          className="flex items-center gap-2 rounded-xl border border-secondary/45 bg-secondary/20 p-3.5 text-xs font-semibold text-brand-spine"
           role="status"
         >
           <Check className="size-4 shrink-0" />
-          <span>Privacy preferences updated.</span>
+          <span>{noticeText}</span>
         </div>
       )}
 
@@ -101,7 +130,7 @@ export function PrivacyForm({
       <section className="premium-panel rounded-2xl p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-start gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary/15 text-secondary-foreground">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary/15 text-brand-spine">
               <Eye className="size-4.5" />
             </span>
             <div>
@@ -111,37 +140,68 @@ export function PrivacyForm({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleReadReceiptsToggle}
+          <SwitchControl
+            checked={readReceipts}
+            onCheckedChange={handleReadReceiptsToggle}
             disabled={pending}
-            role="switch"
-            aria-checked={readReceipts}
-            className={cn(
-              "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 focus:outline-hidden",
-              readReceipts ? "bg-primary" : "bg-muted"
-            )}
-            data-testid="toggle-read-receipts"
-          >
-            <span
-              className={cn(
-                "inline-block size-5 transform rounded-full bg-white shadow-xs transition duration-200",
-                readReceipts ? "translate-x-5.5" : "translate-x-0.5"
-              )}
-            />
-          </button>
+            label="Message Read Receipts"
+            testId="toggle-read-receipts"
+          />
         </div>
       </section>
 
-      {/* 3. Verified Identity Navigation */}
+      {/* 3. Blocked Accounts Management */}
+      <section className="premium-panel rounded-2xl p-4 sm:p-5" data-testid="privacy-blocked-accounts">
+        <div className="flex items-center gap-2">
+          <UserX className="size-4.5 text-brand-link" aria-hidden />
+          <h2 className="text-sm font-bold text-foreground">Blocked Accounts ({blockedAccounts.length})</h2>
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Blocked accounts cannot follow you, see your posts in feed, or start new conversations with you.
+        </p>
+
+        {blockedAccounts.length === 0 ? (
+          <p className="mt-3 rounded-xl border border-border/60 bg-background/40 px-3.5 py-3 text-xs text-muted-foreground">
+            You have not blocked any accounts.
+          </p>
+        ) : (
+          <ul className="mt-3 divide-y divide-border/50 rounded-xl border border-border/60 bg-background/40">
+            {blockedAccounts.map((acc) => (
+              <li
+                key={acc.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
+                data-testid={`blocked-account-${acc.username}`}
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-foreground">
+                    {acc.displayName ?? `@${acc.username}`}
+                  </p>
+                  <p className="truncate text-micro text-muted-foreground">@{acc.username}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => handleUnblock(acc)}
+                  className="inline-flex min-h-9 shrink-0 items-center rounded-xl border border-border/80 bg-card px-3 text-xs font-semibold text-foreground transition hover:border-primary/45 hover:bg-muted disabled:opacity-50"
+                  data-testid={`unblock-account-${acc.username}`}
+                >
+                  Unblock
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* 4. Verified Identity Navigation */}
       <section className="premium-panel rounded-2xl p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-brand-link">
               <ShieldCheck className="size-4.5" />
             </span>
-            <div>
-              <h2 className="text-sm font-bold text-foreground">Verified Identity & Trust Gates</h2>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-foreground">Verified Identity &amp; Trust Gates</h2>
               <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
                 Animal selling and stud listings require identity verification via Stripe Identity to prevent fraud.
               </p>
@@ -157,17 +217,17 @@ export function PrivacyForm({
         </div>
       </section>
 
-      {/* 4. Statutory Companion & Exotic Animal Guide Link */}
+      {/* 5. Statutory Companion & Exotic Animal Guide Link */}
       <section className="premium-panel rounded-2xl p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-amber-500/15 text-amber-900 dark:bg-accent/15 dark:text-accent">
               <Scale className="size-4.5" />
             </span>
-            <div>
-              <h2 className="text-sm font-bold text-foreground">Companion & Exotic Animal Statutory Guide</h2>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-foreground">Companion &amp; Exotic Animal Statutory Guide</h2>
               <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                Review federal Lacey Act prohibitions, Big Cat Public Safety Act mandates, Ohio ORC Chapter 935 black-list exemptions, and Toledo TMC municipal codes.
+                Review federal, state, and local companion and exotic animal statutory classifications across species tiers.
               </p>
             </div>
           </div>

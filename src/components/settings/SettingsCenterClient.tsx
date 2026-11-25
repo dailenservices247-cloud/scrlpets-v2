@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
+  ArrowLeft,
   BadgeCheck,
   Banknote,
   Bell,
@@ -15,6 +16,7 @@ import {
   Eye,
   FileText,
   Languages,
+  Link2,
   Lock,
   Palette,
   Scale,
@@ -25,18 +27,13 @@ import {
 } from "lucide-react";
 import { setThemeMode } from "@/lib/settings/actions";
 import { DEFAULT_THEME_MODE, type ThemeMode } from "@/lib/settings/constants";
+import { applyThemeAttribute } from "@/lib/settings/theme-client";
 import { cn } from "@/lib/utils";
-
-function applyThemeAttribute(mode: ThemeMode) {
-  if (typeof document === "undefined") return;
-  const root = document.documentElement;
-  root.setAttribute("data-theme", mode);
-  root.classList.toggle("dark", mode !== "light");
-}
 
 export type SettingsIconKey =
   | "profile"
   | "account"
+  | "connections"
   | "verification"
   | "preferences"
   | "notifications"
@@ -55,6 +52,7 @@ export type SettingsRowItem = {
   iconKey: SettingsIconKey;
   title: string;
   subtitle: string;
+  keywords?: string;
   color: string;
   statusLabel?: string;
   statusTone?: "spine" | "wine" | "amber" | "neutral";
@@ -69,6 +67,7 @@ export type SettingsGroupItem = {
 const ICON_MAP: Record<SettingsIconKey, LucideIcon> = {
   profile: CircleUser,
   account: ShieldCheck,
+  connections: Link2,
   verification: BadgeCheck,
   preferences: Languages,
   notifications: Bell,
@@ -83,9 +82,10 @@ const ICON_MAP: Record<SettingsIconKey, LucideIcon> = {
 };
 
 const STATUS_TONE_CLASS: Record<NonNullable<SettingsRowItem["statusTone"]>, string> = {
-  spine: "border-secondary/40 bg-secondary/15 text-secondary-foreground",
-  wine: "border-primary/40 bg-primary/10 text-brand-link",
-  amber: "border-accent/45 bg-accent/15 text-foreground",
+  spine: "border-secondary/45 bg-secondary/20 text-brand-spine",
+  wine: "border-primary/40 bg-primary/12 text-brand-link",
+  amber:
+    "border-amber-700/35 bg-amber-500/12 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300",
   neutral: "border-border/70 bg-muted/60 text-muted-foreground",
 };
 
@@ -138,7 +138,7 @@ export function SettingsCenterClient({
         const rows = groupMatches
           ? group.rows
           : group.rows.filter((row) =>
-              `${row.title} ${row.subtitle} ${row.statusLabel ?? ""}`
+              `${row.title} ${row.subtitle} ${row.statusLabel ?? ""} ${row.keywords ?? ""}`
                 .toLowerCase()
                 .includes(normalizedQuery),
             );
@@ -155,20 +155,23 @@ export function SettingsCenterClient({
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
       {/* Header */}
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <header className="mb-6 flex flex-col gap-3">
+        <div>
+          <Link
+            href="/menu"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border/70 bg-card px-3 text-meta font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
+            <span>{backLabel}</span>
+          </Link>
+        </div>
         <div>
           <p className="eyebrow">{labels.accountCenterEyebrow}</p>
-          <h1 className="mt-1 font-serif text-3xl font-normal tracking-tight text-foreground sm:text-4xl">
+          <h1 className="mt-1 font-serif text-display font-normal tracking-tight text-foreground">
             {title}
           </h1>
-          <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>
+          <p className="mt-1 text-meta text-muted-foreground">{subtitle}</p>
         </div>
-        <Link
-          href="/menu"
-          className="inline-flex min-h-10 items-center rounded-xl border border-border/70 bg-card px-3.5 py-2 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-        >
-          {backLabel}
-        </Link>
       </header>
 
       {/* Search Bar + Mobile Category Pills */}
@@ -338,8 +341,8 @@ export function SettingsCenterClient({
                   </span>
                 </div>
 
-                {/* Single DOM list: inset grouped container on mobile, 2-col card grid on desktop */}
-                <div className="premium-panel divide-y divide-border/40 overflow-hidden rounded-2xl md:grid md:grid-cols-2 md:gap-3 md:divide-y-0 md:overflow-visible md:border-0 md:bg-transparent md:shadow-none">
+                {/* Uniform stacked grouped list on both mobile and desktop (zero trailing half-card gaps) */}
+                <div className="premium-panel divide-y divide-border/40 overflow-hidden rounded-2xl">
                   {group.rows.map((row) => {
                     const Icon = ICON_MAP[row.iconKey];
                     return (
@@ -347,25 +350,25 @@ export function SettingsCenterClient({
                         key={row.href}
                         href={row.href}
                         data-testid={row.testid}
-                        className="group flex min-h-14 items-center gap-3.5 px-4 py-3 transition hover:bg-muted/50 md:rounded-2xl md:border md:border-border/70 md:bg-card/85 md:p-4 md:shadow-sm md:hover:border-primary/45 md:hover:bg-card"
+                        className="group flex min-h-14 items-center gap-3.5 px-4 py-3.5 transition hover:bg-muted/50"
                       >
                         <span
                           className={cn(
-                            "grid size-9 shrink-0 place-items-center rounded-xl md:size-10",
+                            "grid size-9 shrink-0 place-items-center rounded-xl",
                             row.color,
                           )}
                         >
-                          <Icon className="size-4 md:size-4.5" aria-hidden />
+                          <Icon className="size-4.5" aria-hidden />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate text-ui font-semibold text-foreground leading-tight">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate text-ui font-semibold leading-tight text-foreground">
                               {row.title}
                             </span>
                             {row.statusLabel && (
                               <span
                                 className={cn(
-                                  "hidden shrink-0 rounded-full border px-2 py-0.5 font-mono text-micro font-semibold sm:inline-flex",
+                                  "inline-flex shrink-0 rounded-full border px-2 py-0.5 font-mono text-micro font-semibold",
                                   STATUS_TONE_CLASS[row.statusTone ?? "neutral"],
                                 )}
                               >
@@ -373,7 +376,7 @@ export function SettingsCenterClient({
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 truncate text-micro text-muted-foreground leading-normal">
+                          <div className="mt-0.5 truncate text-meta leading-normal text-muted-foreground">
                             {row.subtitle}
                           </div>
                         </div>

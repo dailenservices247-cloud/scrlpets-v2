@@ -3,6 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { unreadNotificationCount } from "@/lib/notifications/actions";
+import { NOTIFICATIONS_COOKIE, parseNotificationsCookie } from "@/lib/settings/constants";
+
+function readClientNotificationPrefs() {
+  if (typeof document === "undefined") return parseNotificationsCookie(null);
+  const match = document.cookie
+    .split("; ")
+    .find((row) => row.startsWith(`${NOTIFICATIONS_COOKIE}=`));
+  const raw = match ? decodeURIComponent(match.slice(NOTIFICATIONS_COOKIE.length + 1)) : null;
+  return parseNotificationsCookie(raw);
+}
 
 const POLL_MS = 30_000;
 
@@ -37,10 +47,12 @@ export function NotificationAnnouncer({ initialUnread }: { initialUnread?: numbe
 
     async function check() {
       if (document.visibilityState !== "visible") return;
+      const notifPrefs = readClientNotificationPrefs();
       const count = await unreadNotificationCount();
       if (cancelled) return;
       const previous = lastCount.current;
-      if (previous !== undefined && count > previous) {
+      const alertsActive = notifPrefs.messages || notifPrefs.milestones || notifPrefs.packActivity;
+      if (alertsActive && previous !== undefined && count > previous) {
         nonce.current += 1;
         setMessage(
           `${t("announceNew", { count: count - previous })}${"​".repeat(nonce.current % 2)}`,

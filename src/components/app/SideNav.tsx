@@ -13,7 +13,9 @@ import {
   PawPrint,
   Plus,
   Search,
+  Settings,
   ShoppingBag,
+  Sparkles,
   Store,
   Tv,
 } from "lucide-react";
@@ -28,6 +30,7 @@ const items = [
   { href: "/market", label: "Market", icon: Store, match: (p: string) => p.startsWith("/market") },
   { href: "/cart", label: "Cart", icon: ShoppingBag, match: (p: string) => p.startsWith("/cart") },
   { href: "/messages", label: "Messages", icon: MessageCircle, match: (p: string) => p.startsWith("/messages") },
+  { href: "/settings", label: "Settings", icon: Settings, match: (p: string) => p.startsWith("/settings") },
   { href: "/menu", label: "Menu", icon: Menu, match: (p: string) => p === "/menu" },
 ];
 
@@ -43,13 +46,13 @@ export function SideNav({
   const pathname = usePathname();
   return (
     <aside
-      className="sticky top-0 hidden h-dvh w-56 min-[1280px]:w-64 min-[1440px]:w-72 shrink-0 flex-col gap-1 p-4 lg:flex"
+      className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col gap-1 overflow-y-auto p-4 lg:flex min-[1280px]:w-64 min-[1440px]:w-72"
       data-testid="side-nav"
     >
       <Link href="/" className="mb-4 flex items-center gap-2 px-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/scrlpets-icon-192.png" alt="Scrlpets" className="size-9 rounded-xl" />
-        <span className="text-lg font-semibold">Scrlpets</span>
+        <span className="text-title font-semibold">Scrlpets</span>
       </Link>
       {items.map((item) => {
         const Icon = item.icon;
@@ -59,7 +62,9 @@ export function SideNav({
             ? "side-nav-watch"
             : item.href === "/cart"
               ? "side-nav-cart"
-              : undefined;
+              : item.href === "/settings"
+                ? "side-nav-settings"
+                : undefined;
         return (
           <Link
             key={item.href}
@@ -110,7 +115,8 @@ export function SideNav({
         {[
           { href: "/pack", label: "My Pack & Animals", icon: PawPrint, match: (p: string) => p.startsWith("/pack") },
           { href: "/tree", label: "Pedigrees & Lineage", icon: GitFork, match: (p: string) => p.startsWith("/tree") },
-          { href: "/litters", label: "Litters & Breeding", icon: CalendarDays, match: (p: string) => p.startsWith("/litters") },
+          { href: "/litters", label: "Litters & Breeding", icon: Sparkles, match: (p: string) => p.startsWith("/litters") },
+          { href: "/calendar", label: "Care Calendar", icon: CalendarDays, match: (p: string) => p.startsWith("/calendar") },
           { href: "/saved", label: "Saved Vault", icon: Bookmark, match: (p: string) => p.startsWith("/saved") },
         ].map((item) => {
           const Icon = item.icon;
@@ -134,7 +140,7 @@ export function SideNav({
 
       <Link
         href="/compose"
-        className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+        className="mt-2 flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-ui font-semibold text-primary-foreground transition hover:bg-primary/90"
         data-testid="side-nav-post"
       >
         <Plus className="size-5" aria-hidden />

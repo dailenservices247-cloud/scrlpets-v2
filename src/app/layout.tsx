@@ -61,6 +61,7 @@ export default async function RootLayout({
       lang={locale}
       className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} ${prefs.themeMode === "light" ? "" : "dark"} h-full antialiased`}
       data-theme={prefs.themeMode}
+      data-autoplay={prefs.autoplayMedia}
       data-reduce-motion={prefs.reduceMotion ? "true" : undefined}
       data-high-contrast={prefs.highContrast ? "true" : undefined}
       data-large-text={prefs.largeText ? "true" : undefined}

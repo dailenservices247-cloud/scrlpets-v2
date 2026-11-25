@@ -11,14 +11,8 @@ import {
   resolveThemeMode,
   type ThemeMode,
 } from "@/lib/settings/constants";
+import { applyThemeAttribute } from "@/lib/settings/theme-client";
 import { cn } from "@/lib/utils";
-
-function applyThemeAttributes(mode: ThemeMode) {
-  if (typeof document === "undefined") return;
-  const root = document.documentElement;
-  root.setAttribute("data-theme", mode);
-  root.classList.toggle("dark", mode !== "light");
-}
 
 function applyA11yAttributes(next: {
   reduceMotion: boolean;
@@ -66,14 +60,14 @@ const THEME_OPTIONS: ReadonlyArray<{
   },
   {
     id: "dark",
-    label: "Dark Charcoal",
+    label: "Dark",
     description: "Deeper low-glare studio surface",
     shellClass: "bg-[#121215]",
     surfaceClass: "bg-[#18181b] border-[#2e2f34]",
   },
   {
     id: "light",
-    label: "Light Cream",
+    label: "Light",
     description: "Warm archival paper & high contrast",
     shellClass: "bg-[#e0ddd0]",
     surfaceClass: "bg-[#efede5] border-[#cfcbbd]",
@@ -135,9 +129,25 @@ export function PreferencesForm({
   const [savedNotice, setSavedNotice] = useState(false);
   const [pending, startTransition] = useTransition();
 
+  function buildFormData() {
+    const fd = new FormData();
+    fd.set("units", units);
+    fd.set("timeFormat", timeFormat);
+    fd.set("autoplayMedia", autoplay);
+    fd.set("reduceMotion", String(reduceMotion));
+    fd.set("highContrast", String(highContrast));
+    fd.set("largeText", String(largeText));
+    fd.set("themeMode", themeMode);
+    fd.set("speciesSubmitted", "1");
+    for (const s of species) {
+      fd.append("speciesInterests", s);
+    }
+    return fd;
+  }
+
   function handleThemeChange(mode: ThemeMode) {
     setThemeOverride(mode);
-    applyThemeAttributes(mode);
+    applyThemeAttribute(mode);
     startTransition(async () => {
       await setThemeMode(mode);
       router.refresh();
@@ -147,6 +157,7 @@ export function PreferencesForm({
   async function handleLocaleChange(newLocale: Locale) {
     setChosenLocale(newLocale);
     startTransition(async () => {
+      await savePreferences(buildFormData());
       await setLocale(newLocale);
       if (typeof window !== "undefined") {
         window.location.reload();
@@ -162,21 +173,14 @@ export function PreferencesForm({
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const fd = new FormData();
-    fd.set("units", units);
-    fd.set("timeFormat", timeFormat);
-    fd.set("autoplayMedia", autoplay);
-    fd.set("reduceMotion", String(reduceMotion));
-    fd.set("highContrast", String(highContrast));
-    fd.set("largeText", String(largeText));
-    fd.set("themeMode", themeMode);
-    for (const s of species) {
-      fd.append("speciesInterests", s);
-    }
+    const fd = buildFormData();
     startTransition(async () => {
       await savePreferences(fd);
-      applyThemeAttributes(themeMode);
+      applyThemeAttribute(themeMode);
       applyA11yAttributes({ reduceMotion, highContrast, largeText });
+      if (typeof document !== "undefined") {
+        document.documentElement.setAttribute("data-autoplay", autoplay);
+      }
       setSavedNotice(true);
       router.refresh();
       setTimeout(() => setSavedNotice(false), 3000);
@@ -187,11 +191,11 @@ export function PreferencesForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-6" data-testid="preferences-form">
       {savedNotice && (
         <div
-          className="flex items-center gap-2 rounded-xl border border-secondary/40 bg-secondary/15 p-3.5 text-xs font-semibold text-secondary-foreground"
+          className="flex items-center gap-2 rounded-xl border border-secondary/45 bg-secondary/20 p-3.5 text-xs font-semibold text-brand-spine"
           role="status"
         >
           <Check className="size-4 shrink-0" />
-          <span>Preferences updated and saved successfully across all sessions.</span>
+          <span>Preferences updated and saved.</span>
         </div>
       )}
 

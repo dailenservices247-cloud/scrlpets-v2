@@ -122,7 +122,7 @@ export function MfaPanel({ enrolled, codesLeft }: { enrolled: boolean; codesLeft
   }
 
   return (
-    <section className="mt-6" data-testid="mfa-panel">
+    <section className="premium-panel rounded-2xl p-4" data-testid="mfa-panel">
       <h2 className="text-sm font-semibold">{t("mfaTitle")}</h2>
       <p className="mt-1 text-xs text-muted-foreground">{t("mfaBody")}</p>
 

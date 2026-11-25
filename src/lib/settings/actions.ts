@@ -53,10 +53,11 @@ export async function savePreferences(formData: FormData): Promise<{ ok: boolean
     httpOnly: false,
   });
 
-  // If user selected species interests, update profile
+  // Update species interests whenever the form submitted them (allowing empty array to clear)
   if (user) {
     const rawSpecies = formData.getAll("speciesInterests").map(String);
-    if (rawSpecies.length > 0) {
+    const submitted = formData.get("speciesSubmitted") === "1";
+    if (submitted || rawSpecies.length > 0) {
       await supabase
         .from("profiles")
         .update({ species_interests: rawSpecies })

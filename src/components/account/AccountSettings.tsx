@@ -192,7 +192,7 @@ export function AccountSettings({ currentEmail }: { currentEmail: string }) {
               onClick={() => run("delete", requestAccountDeletion)}
               disabled={busy === "delete"}
               data-testid="account-delete-confirm"
-              className="min-h-11 rounded-xl bg-red-700 px-4 text-sm font-medium text-white disabled:opacity-50"
+              className="min-h-11 rounded-xl border border-destructive/50 bg-destructive/15 px-4 text-sm font-semibold text-red-900 transition hover:bg-destructive/25 disabled:opacity-50 dark:border-destructive/60 dark:bg-destructive/25 dark:text-red-100 dark:hover:bg-destructive/35"
             >
               {t("deleteConfirm")}
             </button>

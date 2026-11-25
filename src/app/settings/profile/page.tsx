@@ -1,9 +1,8 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth/session";
 import { AppPage } from "@/components/app/AppPage";
+import { PageHeader } from "@/components/primitives/PageHeader";
 import { ProfileEditForm } from "@/components/profile/ProfileEditForm";
 import { UsernameForm } from "@/components/profile/UsernameForm";
 
@@ -20,25 +19,15 @@ export default async function ProfileSettingsPage() {
   return (
     <AppPage>
       <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
-        <header className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              {t("edit")}
-            </h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Customize your public persona, bio, handle, and imagery.
-            </p>
-          </div>
-          <Link
-            href="/settings"
-            className="grid size-9 place-items-center rounded-xl border border-border/70 bg-card/60 text-muted-foreground transition hover:border-border hover:bg-muted/60 hover:text-foreground"
-            aria-label="Back to settings"
-          >
-            <ArrowLeft className="size-4" aria-hidden />
-          </Link>
-        </header>
+        <PageHeader
+          eyebrow="Account Center"
+          title={t("edit")}
+          subtitle="Customize your public persona, bio, handle, avatar, and cover photo."
+          backHref="/settings"
+          backLabel="Settings"
+        />
 
-        <div className="space-y-6">
+        <div className="space-y-6 pb-8">
           <ProfileEditForm
             userId={user.id}
             username={data!.username}

@@ -1,7 +1,6 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { AppPage } from "@/components/app/AppPage";
+import { PageHeader } from "@/components/primitives/PageHeader";
 import { getSessionUser } from "@/lib/auth/session";
 import { getPayoutStatus } from "@/lib/payments/actions";
 import { PayoutSettings } from "@/components/payments/PayoutSettings";
@@ -21,23 +20,13 @@ export default async function PayoutSettingsPage() {
   return (
     <AppPage>
       <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
-        <header className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              {t("title")}
-            </h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Manage your connected banking, payout frequency, and Stripe balance.
-            </p>
-          </div>
-          <Link
-            href="/settings"
-            className="grid size-9 place-items-center rounded-xl border border-border/70 bg-card/60 text-muted-foreground transition hover:border-border hover:bg-muted/60 hover:text-foreground"
-            aria-label="Back to settings"
-          >
-            <ArrowLeft className="size-4" aria-hidden />
-          </Link>
-        </header>
+        <PageHeader
+          eyebrow="Commerce &amp; Payouts"
+          title={t("title")}
+          subtitle="Manage your connected banking, payout status, and Stripe balance."
+          backHref="/settings"
+          backLabel="Settings"
+        />
         <div className="pb-6">
           <PayoutSettings status={status} />
         </div>

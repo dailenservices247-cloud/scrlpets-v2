@@ -1,7 +1,6 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { AppPage } from "@/components/app/AppPage";
+import { PageHeader } from "@/components/primitives/PageHeader";
 import { TierList } from "@/components/subscriptions/TierList";
 import { PausePanel } from "@/components/subscriptions/PausePanel";
 import {
@@ -23,21 +22,13 @@ export default async function SubscriptionSettingsPage() {
   return (
     <AppPage>
       <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
-        <header className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              {t("title")}
-            </h1>
-            <p className="mt-1 text-xs text-muted-foreground">{t("subtitle")}</p>
-          </div>
-          <Link
-            href="/settings"
-            className="grid size-9 place-items-center rounded-xl border border-border/70 bg-card/60 text-muted-foreground transition hover:border-border hover:bg-muted/60 hover:text-foreground"
-            aria-label="Back to settings"
-          >
-            <ArrowLeft className="size-4" aria-hidden />
-          </Link>
-        </header>
+        <PageHeader
+          eyebrow="Commerce &amp; Plans"
+          title={t("title")}
+          subtitle={t("subtitle")}
+          backHref="/settings"
+          backLabel="Settings"
+        />
 
         <section className="mb-6 rounded-2xl border border-border/70 bg-card/40 p-4">
           <p className="text-xs leading-relaxed text-muted-foreground">{t("sellerPaysNotice")}</p>

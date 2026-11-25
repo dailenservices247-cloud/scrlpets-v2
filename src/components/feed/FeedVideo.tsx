@@ -39,9 +39,11 @@ export function FeedVideo({
       setFailed(true);
       return;
     }
+    const autoplayPref = document.documentElement.getAttribute("data-autoplay");
+    const allowAutoplay = autoplayPref !== "never";
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) video.play().catch(() => {});
+        if (entry.isIntersecting && allowAutoplay) video.play().catch(() => {});
         else video.pause();
       },
       { threshold: 0.6 },

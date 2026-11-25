@@ -1,4 +1,6 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
+import { Settings } from "lucide-react";
 import { AppPage } from "@/components/app/AppPage";
 import { PersonaSwitcher } from "@/components/menu/PersonaSwitcher";
 import { ModernMenuClient } from "@/components/menu/ModernMenuClient";
@@ -28,11 +30,22 @@ export default async function MenuPage() {
 
   return (
     <AppPage>
-      <section className="px-4 pb-4 pt-6">
-        <p className="eyebrow">Menu</p>
-        <h1 className="mt-1 font-serif text-display font-normal tracking-tight text-foreground">
-          Your Scrlpets
-        </h1>
+      <section className="flex items-start justify-between gap-3 px-4 pb-4 pt-6">
+        <div className="min-w-0">
+          <p className="eyebrow">Menu</p>
+          <h1 className="mt-1 font-serif text-display font-normal tracking-tight text-foreground">
+            Your Scrlpets
+          </h1>
+        </div>
+        <Link
+          href="/settings"
+          aria-label="Settings"
+          data-testid="menu-top-settings-btn"
+          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-border/80 bg-card/70 px-3 text-meta font-semibold text-foreground transition hover:border-primary/45 hover:bg-muted/60"
+        >
+          <Settings className="size-4 text-brand-link" aria-hidden />
+          <span>Settings</span>
+        </Link>
       </section>
 
       <section className="px-4">

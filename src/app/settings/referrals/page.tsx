@@ -1,8 +1,7 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AppPage } from "@/components/app/AppPage";
+import { PageHeader } from "@/components/primitives/PageHeader";
 import { ReferralPanel } from "@/components/referral/ReferralPanel";
 import { ReferralShare } from "@/components/referral/ReferralShare";
 import { ClaimReferralForm } from "@/components/referral/ClaimReferralForm";
@@ -32,23 +31,13 @@ export default async function ReferralsPage() {
   return (
     <AppPage>
       <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
-        <header className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              {t("title")}
-            </h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Invite trusted breeders and companion owners to earn pack credits.
-            </p>
-          </div>
-          <Link
-            href="/settings"
-            className="grid size-9 place-items-center rounded-xl border border-border/70 bg-card/60 text-muted-foreground transition hover:border-border hover:bg-muted/60 hover:text-foreground"
-            aria-label="Back to settings"
-          >
-            <ArrowLeft className="size-4" aria-hidden />
-          </Link>
-        </header>
+        <PageHeader
+          eyebrow="Community &amp; Growth"
+          title={t("title")}
+          subtitle="Invite fellow breeders and keepers — earn 250 Pack Points when someone publishes a listing or completes a handover."
+          backHref="/settings"
+          backLabel="Settings"
+        />
         <div className="flex flex-col gap-4 pb-6">
           <ClaimReferralForm claimedCode={referrerCode} />
           <ReferralPanel link={link} stats={stats} />
