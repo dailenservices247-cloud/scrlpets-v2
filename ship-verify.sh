@@ -47,14 +47,21 @@ step "prod build (next build)"     npm run build
 if [[ "${1:-}" == "--prod" ]]; then
   smoke() {
     local label="$1" url="$2" expect="$3" invert="${4:-}"
-    local body; body=$(curl -sS --max-time 15 "$url")
+    local tmp; tmp=$(mktemp)
+    if ! curl -fsSL --max-time 20 "$url" -o "$tmp"; then
+      RESULTS+=("FAIL  ${label} (request failed)")
+      FAIL=1
+      rm -f "$tmp"
+      return
+    fi
     if [[ -n "$invert" ]]; then
-      if echo "$body" | grep -q "$expect"; then RESULTS+=("FAIL  ${label} (found forbidden: ${expect})"); FAIL=1
+      if grep -q -- "$expect" "$tmp"; then RESULTS+=("FAIL  ${label} (found forbidden: ${expect})"); FAIL=1
       else RESULTS+=("PASS  ${label}"); fi
     else
-      if echo "$body" | grep -q "$expect"; then RESULTS+=("PASS  ${label}")
+      if grep -q -- "$expect" "$tmp"; then RESULTS+=("PASS  ${label}")
       else RESULTS+=("FAIL  ${label} (missing: ${expect})"); FAIL=1; fi
     fi
+    rm -f "$tmp"
   }
   # CSP served live
   if curl -sSI --max-time 15 "$PROD_URL" | grep -qi "content-security-policy"; then

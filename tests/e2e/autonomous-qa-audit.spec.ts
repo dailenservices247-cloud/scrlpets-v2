@@ -378,7 +378,7 @@ test.describe("autonomous QA & Brand House audit bot", () => {
       await page.setViewportSize({ width: 1280, height: 800 });
 
       // Bounded interaction crawl: /u/breeder_jane profile tabs.
-      await page.goto("/u/breeder_jane", { waitUntil: "domcontentloaded" });
+      await page.goto("/u/breeder_jane", { waitUntil: "load" });
       for (const tab of [
         { testId: "ptab-photos", expectedParam: "tab=photos" },
         { testId: "ptab-pets", expectedParam: "tab=pets" },
