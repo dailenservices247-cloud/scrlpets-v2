@@ -826,7 +826,7 @@ export function PostForm(props: PostFormProps) {
             onClick={onSwitchToListing}
             className="text-xs font-semibold text-brand-link hover:underline"
           >
-            Create Animal Listing →
+            Switch to seller mode →
           </button>
         </div>
       )}

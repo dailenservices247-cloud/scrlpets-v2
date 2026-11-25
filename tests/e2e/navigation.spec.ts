@@ -85,6 +85,8 @@ test.describe("operator-gated surfaces (signed in as a brand owner)", () => {
 
     await page.goto("/menu");
     await expect(page.getByTestId("menu-group-your-program")).toBeVisible();
-    await expect(page.getByText("Brand OS")).toBeVisible();
+    await expect(
+      page.getByTestId("menu-group-your-program").getByTestId("menu-brand-os-row"),
+    ).toBeVisible();
   });
 });

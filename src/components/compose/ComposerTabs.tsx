@@ -135,7 +135,7 @@ export function ComposerTabs({
       <div className="flex flex-wrap items-center justify-between gap-3">
         {brands.length > 0 ? (
           <div
-            className="flex items-center gap-1 rounded-full border border-border/70 bg-muted/30 p-1"
+            className="flex max-w-full flex-wrap items-center gap-1 rounded-full border border-border/70 bg-muted/30 p-1"
             data-testid="posting-as-selector"
           >
             <button
@@ -143,28 +143,28 @@ export function ComposerTabs({
               onClick={() => handleSetPostingAs("person")}
               aria-pressed={postingAs === "person"}
               className={cn(
-                "flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition",
+                "flex min-h-9 max-w-[10rem] items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition",
                 postingAs === "person"
                   ? "bg-primary/20 text-brand-link shadow-xs"
                   : "text-muted-foreground hover:bg-muted",
               )}
             >
-              <UserRound className="size-3.5" />
-              <span>{actorName}</span>
+              <UserRound className="size-3.5 shrink-0" />
+              <span className="truncate">{actorName}</span>
             </button>
             <button
               type="button"
               onClick={() => handleSetPostingAs("brand")}
               aria-pressed={postingAs === "brand"}
               className={cn(
-                "flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition",
+                "flex min-h-9 max-w-[10rem] items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition",
                 postingAs === "brand"
                   ? "bg-primary/20 text-brand-link shadow-xs"
                   : "text-muted-foreground hover:bg-muted",
               )}
             >
-              <Building2 className="size-3.5" />
-              <span>{selectedBrand?.name ?? "Brand"}</span>
+              <Building2 className="size-3.5 shrink-0" />
+              <span className="truncate">{selectedBrand?.name ?? "Brand"}</span>
             </button>
           </div>
         ) : (

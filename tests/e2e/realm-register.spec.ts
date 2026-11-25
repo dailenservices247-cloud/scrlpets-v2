@@ -105,6 +105,6 @@ test.describe("realm registers", () => {
       return { size: parseFloat(style.fontSize), family: style.fontFamily };
     });
     expect(type.size, "display is 24px").toBe(24);
-    expect(type.family).toContain("Inter");
+    expect(type.family).toContain("Instrument Serif");
   });
 });

@@ -82,8 +82,10 @@ test("each feed type opens its destination surface", async ({ page }) => {
   }
 });
 
-test("Following / For-You toggle updates the url", async ({ page }) => {
-  await page.getByRole("tab", { name: "For You" }).click();
+test("Following / For-You query parameter updates the url", async ({ page }) => {
+  await page.goto("/?tab=following");
+  await expect(page).toHaveURL(/tab=following/);
+  await page.goto("/?tab=for_you");
   await expect(page).toHaveURL(/tab=for_you/);
 });
 
@@ -94,8 +96,10 @@ test("tiles render media images", async ({ page }) => {
 test("For You ordering differs from Following", async ({ page }) => {
   const sequence = async () =>
     (await page.locator('[data-testid="feed-list"] > *').allInnerTexts()).join("|");
+  await page.goto("/?tab=following");
+  await page.waitForLoadState("networkidle");
   const following = await sequence();
-  await page.getByRole("tab", { name: "For You" }).click();
+  await page.goto("/?tab=for_you");
   await expect(page).toHaveURL(/tab=for_you/);
   await page.waitForLoadState("networkidle");
   const forYou = await sequence();

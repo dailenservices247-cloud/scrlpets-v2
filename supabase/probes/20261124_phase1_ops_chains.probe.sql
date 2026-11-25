@@ -14,7 +14,7 @@ declare
   buyer  uuid := '00000000-0000-0000-0000-000000000001';
   hauler uuid;
   lit uuid;
-  offspring_id uuid;
+  v_offspring_id uuid;
   t_ord uuid;
   svc uuid;
   bk uuid;
@@ -47,14 +47,14 @@ begin
 
   insert into public.litter_offspring (litter_id, name, collar_color, gender, birth_weight_grams, recorded_by)
   values (lit, 'Collar Teal', '#14b8a6', 'male', 480, seller)
-  returning id into offspring_id;
+  returning id into v_offspring_id;
 
   insert into public.litter_weight_records (offspring_id, day_number, weight_grams, recorded_by)
-  values (offspring_id, 0, 480, seller), (offspring_id, 7, 960, seller);
+  values (v_offspring_id, 0, 480, seller), (v_offspring_id, 7, 960, seller);
   results := results || E'1a breeder recorded litter offspring and weight curve\n';
 
   perform set_config('request.jwt.claims', json_build_object('sub', buyer, 'role', 'authenticated')::text, true);
-  select count(*) into n from public.litter_weight_records where offspring_id = offspring_id;
+  select count(*) into n from public.litter_weight_records w where w.offspring_id = v_offspring_id;
   if n <> 2 then
     raise exception 'PROBE FAILED: buyer expected 2 weight records, got %', n;
   end if;
@@ -62,7 +62,7 @@ begin
 
   begin
     insert into public.litter_weight_records (offspring_id, day_number, weight_grams, recorded_by)
-    values (offspring_id, 8, 1020, buyer);
+    values (v_offspring_id, 8, 1020, buyer);
     raise exception 'PROBE FAILED: non-breeder inserted litter weight record';
   exception when insufficient_privilege then
     results := results || E'1c non-breeder blocked from writing litter weight records\n';

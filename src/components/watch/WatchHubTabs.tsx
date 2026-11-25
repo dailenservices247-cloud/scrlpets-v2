@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { Film, PlaySquare, Radio, Tv, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { WatchHubTab } from "@/lib/watch/tabs";
 
-export type WatchHubTab = "all" | "reels" | "videos" | "live" | "channels";
+export type { WatchHubTab };
 
 const TABS: {
   id: WatchHubTab;
@@ -17,13 +18,6 @@ const TABS: {
   { id: "live", label: "Live", icon: Radio },
   { id: "channels", label: "Channels", icon: UsersRound },
 ];
-
-export function normalizeWatchHubTab(raw: string | null | undefined): WatchHubTab {
-  if (raw === "reels" || raw === "videos" || raw === "live" || raw === "channels") {
-    return raw;
-  }
-  return "all";
-}
 
 export function WatchHubTabs({
   activeTab,

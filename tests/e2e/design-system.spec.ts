@@ -17,14 +17,14 @@ test.describe("identity typography", () => {
     await page.goto("/design");
     const brand = page.getByTestId("brand-attribution").first();
     await expect(brand).toBeVisible();
-    expect(await fontOf(brand)).toContain("Inter");
+    expect(await fontOf(brand)).toContain("Geist");
   });
 
   test("the timestamp beside it renders cleanly in the modern sans", async ({ page }) => {
     await page.goto("/design");
     const time = page.getByTestId("post-permalink").first();
     await expect(time).toBeVisible();
-    expect(await fontOf(time)).toContain("Inter");
+    expect(await fontOf(time)).toContain("Geist");
   });
 });
 

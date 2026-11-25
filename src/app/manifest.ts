@@ -12,7 +12,7 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Scrlpets — The Trusted Home for Animals",
+    name: "Scrlpets",
     short_name: "Scrlpets",
     description: "The trusted home for animals. Verified breeders, buyer protection, deal room contracts, and pet care.",
     start_url: "/",

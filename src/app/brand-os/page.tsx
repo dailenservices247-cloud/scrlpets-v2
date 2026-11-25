@@ -479,7 +479,7 @@ export default async function BrandOSPage({
             </div>
             <div className="min-w-0 flex-1">
               <p className="eyebrow">Brand OS</p>
-              <h1 className="mt-1 text-2xl font-semibold leading-tight">{brand.name}</h1>
+              <h1 className="mt-1 break-words text-2xl font-semibold leading-tight">{brand.name}</h1>
               <p className="mt-1 truncate text-sm text-muted-foreground">{typeLabel(brand.brandType)}</p>
               <p className="mt-1 text-xs capitalize text-secondary-foreground">
                 {brand.role}
@@ -530,7 +530,7 @@ export default async function BrandOSPage({
       </section>
 
       {/* Brand OS Module Navigation Tabs */}
-      <section className="px-3 pb-2 pt-1" data-testid="brand-os-tabs">
+      <section className="min-w-0 max-w-full px-3 pb-2 pt-1" data-testid="brand-os-tabs">
         <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Brand OS modules">
           {BRAND_OS_TABS.map((t) => {
             const active = activeTab === t.id;

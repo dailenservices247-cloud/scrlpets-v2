@@ -60,10 +60,12 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
       description:
         [context.brandName, context.creatureName].filter(Boolean).join(" · ") ||
         null,
-      href: context.listingId
-        ? `/listing/${context.listingId}`
-        : context.creatureSlug
+      href: isDirectCreatureInquiry
+        ? context.creatureSlug
           ? `/c/${context.creatureSlug}`
+          : null
+        : context.listingId
+          ? `/listing/${context.listingId}`
           : null,
     };
   });

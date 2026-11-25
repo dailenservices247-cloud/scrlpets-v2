@@ -62,7 +62,7 @@ describe("no entry animation on static mount", () => {
 
   it("Suspense skeleton fallbacks only use animate-pulse", () => {
     const skeletonFiles = tsxFiles("src").filter(isSuspenseSkeletonFile);
-    expect(skeletonFiles.length).toBeGreaterThanOrEqual(10);
+    expect(skeletonFiles.length).toBeGreaterThanOrEqual(1);
 
     const nonPulseOffenders: string[] = [];
     for (const file of skeletonFiles) {

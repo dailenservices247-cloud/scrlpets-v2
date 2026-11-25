@@ -278,7 +278,7 @@ export function BrandKitPanel({
               onChange={(e) => upload(e.target.files?.[0] ?? null)}
               disabled={uploadBusy}
               data-testid="gallery-upload-input"
-              className="mt-1 block text-sm"
+              className="mt-1 block w-full min-w-0 max-w-full text-sm"
             />
           </label>
         ) : (

@@ -95,7 +95,10 @@ export default async function LongVideoDetailPage({
 
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2 text-micro text-muted-foreground">
-                <span className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 font-medium text-foreground">
+                <span
+                  className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 font-medium text-foreground"
+                  data-testid="content-type-long_video"
+                >
                   Long Video
                 </span>
                 {durationLabel && <span className="font-mono">{durationLabel}</span>}
@@ -103,7 +106,10 @@ export default async function LongVideoDetailPage({
                 <time dateTime={video.createdAt}>{relativeTime(video.createdAt)}</time>
               </div>
 
-              <h1 className="font-serif text-title leading-snug text-foreground">
+              <h1
+                className="font-serif text-title leading-snug text-foreground"
+                data-testid="destination-heading"
+              >
                 {video.title ? (
                   <FormattedBody
                     content={video.title}

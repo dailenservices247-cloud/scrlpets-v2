@@ -70,8 +70,8 @@ export function BrandIdentityPanel({
             <Building2 className="size-6" aria-hidden />
           )}
         </span>
-        <div className="grid flex-1 gap-2 text-sm">
-          <label className="flex items-center gap-2">
+        <div className="grid min-w-0 flex-1 gap-2 text-sm">
+          <label className="flex min-w-0 items-center gap-2">
             <span className="w-16 shrink-0 text-xs text-muted-foreground">Banner</span>
             <input
               type="file"
@@ -79,10 +79,10 @@ export function BrandIdentityPanel({
               disabled={busy !== null}
               onChange={(e) => upload("banner", e.target.files?.[0] ?? null)}
               data-testid="brand-banner-input"
-              className="w-full text-xs"
+              className="w-full min-w-0 max-w-full text-xs"
             />
           </label>
-          <label className="flex items-center gap-2">
+          <label className="flex min-w-0 items-center gap-2">
             <span className="w-16 shrink-0 text-xs text-muted-foreground">Avatar</span>
             <input
               type="file"
@@ -90,7 +90,7 @@ export function BrandIdentityPanel({
               disabled={busy !== null}
               onChange={(e) => upload("avatar", e.target.files?.[0] ?? null)}
               data-testid="brand-avatar-input"
-              className="w-full text-xs"
+              className="w-full min-w-0 max-w-full text-xs"
             />
           </label>
         </div>

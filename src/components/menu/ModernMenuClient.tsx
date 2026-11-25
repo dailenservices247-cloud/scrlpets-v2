@@ -177,7 +177,7 @@ export function ModernMenuClient({
 }) {
   const router = useRouter();
   const [brandsOpen, setBrandsOpen] = useState(true);
-  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(true);
   const [themeMode, setChosenThemeMode] = useState<ThemeMode>(initialThemeMode);
   const [, startTransition] = useTransition();
 

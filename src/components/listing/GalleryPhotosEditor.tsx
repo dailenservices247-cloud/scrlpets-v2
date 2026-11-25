@@ -153,7 +153,7 @@ export function GalleryPhotosEditor({
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={handleAdd}
-            className="block mt-1 text-sm"
+            className="mt-1 block w-full min-w-0 max-w-full text-sm"
             disabled={busy}
             data-testid="gallery-editor-add"
           />

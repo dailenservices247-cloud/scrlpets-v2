@@ -1,4 +1,4 @@
-const REQUEST_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 20_000;
 // Media uploads on slow uplinks legitimately exceed 10s; bound them at 60s.
 const STORAGE_TIMEOUT_MS = 60_000;
 

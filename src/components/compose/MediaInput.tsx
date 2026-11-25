@@ -55,7 +55,7 @@ export function MediaInput({
           type="file"
           accept={imagesOnly ? IMAGE_TYPES : ALL_TYPES}
           onChange={handle}
-          className="block mt-1 text-sm"
+          className="mt-1 block w-full min-w-0 max-w-full text-sm file:mr-2"
           data-testid="media-input"
           disabled={busy}
         />
