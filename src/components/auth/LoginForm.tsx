@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
 import { Eye, EyeOff, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
@@ -63,8 +62,13 @@ export function LoginForm({
   referralCode?: string | null;
 }) {
   const t = useTranslations("auth");
-  const router = useRouter();
   const supabase = createClient();
+
+  function navigateAfterAuth(destination: string) {
+    const safeTarget =
+      destination.startsWith("/") && !destination.startsWith("//") ? destination : "/";
+    window.location.assign(safeTarget);
+  }
   // null until the widget produces one, and null forever when CAPTCHA is off.
   // Supabase ignores the field entirely until it is enabled dashboard-side.
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -180,8 +184,7 @@ export function LoginForm({
       // Session already set by the action. A brand-new account answers the
       // interests screen before it goes anywhere else; the confirmation-email
       // path reaches the same screen through the callback's `next`.
-      router.push(`/onboarding?next=${encodeURIComponent(nextPath)}`);
-      router.refresh();
+      navigateAfterAuth(`/onboarding?next=${encodeURIComponent(nextPath)}`);
       return;
     }
 
@@ -235,8 +238,7 @@ export function LoginForm({
     persistRememberedEmail(email);
     capture(FUNNEL_EVENTS.signedIn, { method: "password" });
 
-    router.push(nextPath);
-    router.refresh();
+    navigateAfterAuth(nextPath);
   }
 
   async function resendVerification() {
@@ -327,8 +329,7 @@ export function LoginForm({
     await supabase.rpc("clear_login_failures", { target_email: email });
     persistRememberedEmail(email);
     capture(FUNNEL_EVENTS.signedIn, { method: "email_code" });
-    router.push(nextPath);
-    router.refresh();
+    navigateAfterAuth(nextPath);
   }
 
   async function signInOAuth(provider: "google" | "apple") {

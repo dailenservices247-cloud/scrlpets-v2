@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { setInRoster } from "@/lib/tree/actions";
+import { setInRoster as setInRosterAction } from "@/lib/tree/actions";
 import type { TreeCreature } from "@/lib/tree/queries";
 
 /**
@@ -22,22 +22,31 @@ export function RosterToggle({ creature }: { creature: TreeCreature }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [pendingOverride, setPendingOverride] = useState<{ from: boolean; to: boolean } | null>(
+    null,
+  );
+  const inRoster =
+    pendingOverride && pendingOverride.from === creature.inRoster
+      ? pendingOverride.to
+      : creature.inRoster;
 
   async function toggle() {
     setBusy(true);
     setError(false);
+    const nextValue = !inRoster;
     const formData = new FormData();
     formData.set("targetCreature", creature.id);
     // Sent explicitly in both directions. The action refuses anything that is
     // not "true"/"false" rather than defaulting, so a dropped field cannot
     // quietly put somebody else's animal back on the public roster.
-    formData.set("inRoster", creature.inRoster ? "false" : "true");
-    const result = await setInRoster(formData);
+    formData.set("inRoster", nextValue ? "true" : "false");
+    const result = await setInRosterAction(formData);
     setBusy(false);
     if (!result.ok) {
       setError(true);
       return;
     }
+    setPendingOverride({ from: creature.inRoster, to: nextValue });
     router.refresh();
   }
 
@@ -46,19 +55,19 @@ export function RosterToggle({ creature }: { creature: TreeCreature }) {
       type="button"
       onClick={toggle}
       disabled={busy}
-      aria-label={creature.inRoster ? t("rosterMakeRecorded") : t("rosterMakeMine")}
+      aria-label={inRoster ? t("rosterMakeRecorded") : t("rosterMakeMine")}
       title={error ? t("rosterError") : undefined}
       data-testid={`tree-roster-toggle-${creature.id}`}
-      data-in-roster={creature.inRoster ? "true" : "false"}
+      data-in-roster={inRoster ? "true" : "false"}
       className={`min-h-8 rounded-full border px-2.5 text-xs font-medium shadow touch-manipulation disabled:opacity-60 ${
         error
           ? "border-destructive bg-card text-destructive"
-          : creature.inRoster
+          : inRoster
             ? "border-border bg-card text-muted-foreground hover:text-foreground"
             : "border-secondary/50 bg-secondary text-secondary-foreground"
       }`}
     >
-      {creature.inRoster ? t("rosterMineLabel") : t("recordedBadge")}
+      {inRoster ? t("rosterMineLabel") : t("recordedBadge")}
     </button>
   );
 }
