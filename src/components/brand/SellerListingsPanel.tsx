@@ -70,11 +70,11 @@ export function SellerListingsPanel({ listings }: { listings: SellerListing[] })
         <ul className="mt-4 flex flex-col gap-4">
           {listings.map((l) => (
             <li key={l.id} className="rounded-xl border border-border/70 bg-card/40 p-3" data-testid="seller-listing-row">
-              <div className="flex items-baseline justify-between gap-3">
-                <Link href={`/listing/${l.id}`} className="truncate text-sm font-semibold hover:underline">
+              <div className="flex min-w-0 items-baseline justify-between gap-3">
+                <Link href={`/listing/${l.id}`} className="min-w-0 flex-1 truncate text-sm font-semibold hover:underline">
                   {l.title}
                 </Link>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <span className="shrink-0 text-sm font-semibold">{formatPrice(l.priceCents, l.currency)}</span>
                   <Link
                     href={`/listing/${l.id}/edit`}

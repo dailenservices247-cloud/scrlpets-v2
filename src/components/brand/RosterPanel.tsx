@@ -50,7 +50,7 @@ export async function RosterPanel({ animals }: { animals: RosterAnimal[] }) {
                 </span>
               )}
               <div className="min-w-0 flex-1">
-                <Link href={`/c/${a.slug}`} className="truncate text-sm font-semibold hover:underline">
+                <Link href={`/c/${a.slug}`} className="block truncate text-sm font-semibold hover:underline">
                   {a.name}
                 </Link>
                 <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
