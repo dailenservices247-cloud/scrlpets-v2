@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PawPrint } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { AppPage } from "@/components/app/AppPage";
+import { PageHeader } from "@/components/primitives/PageHeader";
 import { LittersPanel } from "@/components/litters/LittersPanel";
 import { getSessionUser } from "@/lib/auth/session";
 import { loginHrefFor } from "@/lib/auth/redirect";
@@ -30,7 +31,7 @@ export default async function LittersPage() {
               <PawPrint className="size-7" aria-hidden />
             </div>
             <p className="eyebrow">{t("eyebrow")}</p>
-            <h1 className="mt-1 text-2xl font-semibold">{t("signInTitle")}</h1>
+            <h1 className="mt-1 font-serif text-display font-normal">{t("signInTitle")}</h1>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
               {t("signInBody")}
             </p>
@@ -55,11 +56,14 @@ export default async function LittersPage() {
 
   return (
     <AppPage>
-      <section className="px-4 pb-4 pt-6">
-        <p className="eyebrow">{t("eyebrow")}</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{t("title")}</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">{t("subtitle")}</p>
-      </section>
+      <PageHeader
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        subtitle={t("subtitle")}
+        backHref="/menu"
+        backLabel="Menu"
+        className="px-4 pb-4 pt-6"
+      />
       <LittersPanel
         litters={litters}
         breedingCreatures={breedingCreatures}

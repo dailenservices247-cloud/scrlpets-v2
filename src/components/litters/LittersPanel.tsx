@@ -187,7 +187,7 @@ export function LittersPanel({
                   type="button"
                   onClick={confirmDelete}
                   disabled={busy}
-                  className="rounded-lg bg-red-700 px-3 py-2 text-sm font-medium text-white hover:bg-red-600 disabled:opacity-50"
+                  className="rounded-lg border border-destructive/50 bg-destructive/15 px-3 py-2 text-sm font-semibold text-red-900 transition hover:bg-destructive/25 disabled:opacity-50 dark:border-destructive/60 dark:bg-destructive/25 dark:text-red-100 dark:hover:bg-destructive/35"
                   data-testid="litter-delete-confirm"
                 >
                   {busy ? t("deleting") : t("delete")}

@@ -72,7 +72,7 @@ export function ServiceContactButton({
         {busy ? t("contact.starting") : t("contact.action")}
       </Button>
       {error && (
-        <p className="mt-1 text-xs text-red-200" role="alert">
+        <p className="mt-1 text-xs text-destructive" role="alert">
           {t(`contact.errors.${error}`)}
         </p>
       )}

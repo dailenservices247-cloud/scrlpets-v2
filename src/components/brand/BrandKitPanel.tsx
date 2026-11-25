@@ -303,7 +303,7 @@ export function BrandKitPanel({
                 type="button"
                 onClick={confirmDeletePhoto}
                 data-testid="gallery-delete-confirm"
-                className="min-h-11 rounded-lg bg-red-700 px-3 text-xs font-medium text-white"
+                className="min-h-11 rounded-lg border border-destructive/50 bg-destructive/15 px-3 text-xs font-semibold text-red-900 transition hover:bg-destructive/25 dark:border-destructive/60 dark:bg-destructive/25 dark:text-red-100 dark:hover:bg-destructive/35"
               >
                 {t("confirmDelete")}
               </button>

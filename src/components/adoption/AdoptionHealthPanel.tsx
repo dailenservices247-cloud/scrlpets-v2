@@ -19,7 +19,7 @@ function triState(value: boolean | null): TriState {
 // A false is a real fact, not a warning — only "unknown" gets the muted
 // dashed treatment, so it never reads as a quiet "no".
 const CHIP_CLASS: Record<TriState, string> = {
-  true: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
+  true: "border-secondary/45 bg-secondary/20 text-brand-spine",
   false: "border-border/70 bg-muted/30 text-foreground",
   unknown: "border-dashed border-border/50 bg-transparent text-muted-foreground",
 };

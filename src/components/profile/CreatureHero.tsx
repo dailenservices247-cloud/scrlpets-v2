@@ -45,7 +45,7 @@ export async function CreatureHero({
         />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">{t("animalProfile")}</p>
-          <h1 id="creature-hero-title" className="truncate text-2xl font-bold">
+          <h1 id="creature-hero-title" className="truncate font-serif text-display font-normal">
             {creature.name}
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

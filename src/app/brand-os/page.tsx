@@ -187,7 +187,7 @@ function StudioVideosSection({
                           <Play className="size-4 text-white/75" aria-hidden />
                         </div>
                       )}
-                      <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 font-mono text-[10px] text-white">
+                      <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 font-mono text-micro text-white">
                         {video.type === "reel" ? "Reel" : (dur ?? "Video")}
                       </span>
                     </div>
@@ -389,14 +389,14 @@ export default async function BrandOSPage({
     const soloCreatures = roster.map((r) => ({ id: r.id, name: r.name }));
 
     return (
-      <AppPage>
+      <AppPage wide>
         <section className="px-3 pb-3 pt-4" data-testid="brand-os-empty">
           <div className="premium-panel rounded-2xl p-6 text-center">
             <div className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl border border-accent/35 bg-accent/15 text-accent">
               <Building2 className="size-7" aria-hidden />
             </div>
             <p className="eyebrow">Creator &amp; Business Studio</p>
-            <h1 className="mt-1 font-serif text-display">Brand OS</h1>
+            <h1 className="mt-1 font-serif text-display font-normal">Brand OS</h1>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
               Create a brand to post, stream, and list as a kennel, shop, rescue, or business you own.
             </p>
@@ -470,7 +470,7 @@ export default async function BrandOSPage({
   const studioCreatures = roster.map((r) => ({ id: r.id, name: r.name }));
 
   return (
-    <AppPage>
+    <AppPage wide>
       <section className="px-3 pb-3 pt-4" data-testid="brand-os-header">
         <div className="premium-panel rounded-2xl p-4">
           <div className="flex items-start gap-3">
@@ -479,7 +479,7 @@ export default async function BrandOSPage({
             </div>
             <div className="min-w-0 flex-1">
               <p className="eyebrow">Brand OS</p>
-              <h1 className="mt-1 break-words text-2xl font-semibold leading-tight">{brand.name}</h1>
+              <h1 className="mt-1 break-words font-serif text-display font-normal leading-tight">{brand.name}</h1>
               <p className="mt-1 truncate text-sm text-muted-foreground">{typeLabel(brand.brandType)}</p>
               <p className="mt-1 text-xs capitalize text-secondary-foreground">
                 {brand.role}

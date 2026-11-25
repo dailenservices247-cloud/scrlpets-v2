@@ -120,9 +120,9 @@ export function ApplicationList({
                   <span
                     className={`rounded-full px-2 py-0.5 text-micro font-medium ${
                       a.status === "accepted"
-                        ? "border border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                        ? "border border-secondary/45 bg-secondary/20 text-brand-spine"
                         : a.status === "submitted"
-                          ? "border border-amber-500/40 bg-amber-500/10 text-amber-300"
+                          ? "border border-amber-700/35 bg-amber-500/12 text-amber-900 dark:border-amber-500/40 dark:text-amber-300"
                           : "border border-border/70 bg-muted/40 text-muted-foreground"
                     }`}
                   >
@@ -167,7 +167,7 @@ export function ApplicationList({
                     {(viewerIsSeller ? a.sellerConfirmedAt : a.buyerConfirmedAt) ? (
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid={`handover-confirmed-${a.id}`}>
-                          <CheckCircle2 className="size-4 text-emerald-400" />
+                          <CheckCircle2 className="size-4 text-brand-spine" />
                           <span>
                             {a.buyerConfirmedAt && a.sellerConfirmedAt
                               ? t("handoverComplete")

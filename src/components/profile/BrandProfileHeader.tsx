@@ -50,7 +50,7 @@ export function BrandProfileHeader({
           />
           <div className="min-w-0 flex-1">
             <p className="eyebrow">{typeLabel}</p>
-            <h1 className="mt-1 text-2xl font-semibold leading-tight">{brand.name}</h1>
+            <h1 className="mt-1 break-words font-serif text-display font-normal leading-tight">{brand.name}</h1>
             <p className="truncate text-sm text-muted-foreground">/b/{brand.slug}</p>
           </div>
           {canOperate && (

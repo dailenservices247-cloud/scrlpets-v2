@@ -134,11 +134,11 @@ export function MemorialSection({
 
   return (
     <section className="mx-auto max-w-2xl px-4 pt-4" data-testid="memorial-banner" aria-label={t("memorial.title")}>
-      <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-amber-200">{t("memorial.title")}</p>
-        <p className="mt-1 text-sm text-amber-100/90">{t("memorial.bannerSubtitle", { name: creatureName })}</p>
+      <div className="rounded-2xl border border-amber-700/35 bg-amber-500/10 p-4 dark:border-amber-500/40">
+        <p className="text-xs font-semibold uppercase tracking-wide text-amber-900 dark:text-amber-200">{t("memorial.title")}</p>
+        <p className="mt-1 text-sm text-amber-950/90 dark:text-amber-100/90">{t("memorial.bannerSubtitle", { name: creatureName })}</p>
         {memorialMessage && (
-          <p className="mt-3 text-sm italic text-amber-100" data-testid="memorial-message">
+          <p className="mt-3 text-sm italic text-amber-950 dark:text-amber-100" data-testid="memorial-message">
             &ldquo;{memorialMessage}&rdquo;
           </p>
         )}
@@ -148,7 +148,7 @@ export function MemorialSection({
               type="button"
               onClick={() => setUnmarkOpen(true)}
               data-testid="memorial-unmark-open"
-              className="mt-4 min-h-11 rounded-xl border border-amber-500/40 px-4 text-sm font-medium text-amber-100"
+              className="mt-4 min-h-11 rounded-xl border border-amber-700/40 px-4 text-sm font-medium text-amber-950 dark:border-amber-500/40 dark:text-amber-100"
             >
               {t("memorial.unmarkCta")}
             </button>

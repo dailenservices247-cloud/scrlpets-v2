@@ -70,8 +70,9 @@ export function calculateHealthTier({
     return {
       tier: "elite",
       label: "Elite Health Clearance",
-      badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/40",
-      borderClass: "border-amber-500/50",
+      badgeClass:
+        "border-amber-700/40 bg-amber-500/15 text-amber-900 dark:border-amber-500/40 dark:text-amber-300",
+      borderClass: "border-amber-700/40 dark:border-amber-500/50",
       iconName: "award",
       summary: "Significantly exceeds breed baseline with comprehensive phenotypic and genomic clearances.",
       criteriaMet: criteria.length > 0 ? criteria : ["Exceeds all standard clearances"],
@@ -82,8 +83,8 @@ export function calculateHealthTier({
     return {
       tier: "comprehensive",
       label: "Comprehensive Clearance",
-      badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
-      borderClass: "border-emerald-500/50",
+      badgeClass: "border-secondary/45 bg-secondary/20 text-brand-spine",
+      borderClass: "border-secondary/50",
       iconName: "shield-check",
       summary: "Meets and exceeds baseline health testing for known hereditary conditions.",
       criteriaMet: criteria.length > 0 ? criteria : ["Core hereditary disease screening verified"],
@@ -94,8 +95,9 @@ export function calculateHealthTier({
     return {
       tier: "baseline",
       label: "Baseline Clearance",
-      badgeClass: "bg-blue-500/15 text-blue-300 border-blue-500/40",
-      borderClass: "border-blue-500/50",
+      badgeClass:
+        "border-blue-700/40 bg-blue-500/15 text-blue-900 dark:border-blue-500/40 dark:text-blue-300",
+      borderClass: "border-blue-700/40 dark:border-blue-500/50",
       iconName: "heart-pulse",
       summary: "Verified registry identity and baseline physical health checks.",
       criteriaMet: criteria.length > 0 ? criteria : ["Baseline registration verified"],

@@ -119,7 +119,7 @@ export function ListingInquiryPanel({
       )}
 
       {error && (
-        <p className="mt-3 text-sm text-red-200" role="alert">
+        <p className="mt-3 text-sm text-destructive" role="alert">
           {t(`errors.${error}`)}
         </p>
       )}

@@ -56,7 +56,7 @@ export async function ProfileHeader({
           />
           <div className="min-w-0 flex-1">
             <p className="eyebrow">{t("profileLabel")}</p>
-            <h1 className="mt-1 truncate text-2xl font-semibold leading-tight">{profile.displayName ?? profile.username}</h1>
+            <h1 className="mt-1 truncate font-serif text-display font-normal leading-tight">{profile.displayName ?? profile.username}</h1>
             <p className="truncate text-sm text-muted-foreground">@{profile.username}</p>
             {/* The counts ARE the lists: both come from getFollowList, so the
                 number and the names it opens can never disagree. */}

@@ -112,7 +112,7 @@ export function CatalogImportPanel({
       </div>
 
       {successCount !== null && (
-        <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-400">
+        <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-secondary/45 bg-secondary/20 p-3 text-xs text-brand-spine">
           <CheckCircle2 className="size-4 shrink-0" />
           <span>
             Successfully imported <strong>{successCount}</strong> product{successCount === 1 ? "" : "s"} into <strong>{brandName}</strong>. They are now live on the marketplace.
@@ -200,7 +200,7 @@ export function CatalogImportPanel({
                       <td className="py-1.5 pr-2 font-mono text-micro text-muted-foreground">{r.sku || "—"}</td>
                       <td className="py-1.5 pr-2">
                         {r.stockQuantity !== null ? (
-                          <span className="font-medium text-emerald-400">{r.stockQuantity} in stock</span>
+                          <span className="font-medium text-brand-spine">{r.stockQuantity} in stock</span>
                         ) : (
                           <span className="text-muted-foreground">Made to order</span>
                         )}

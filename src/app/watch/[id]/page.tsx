@@ -313,7 +313,7 @@ export default async function LongVideoDetailPage({
                             )}
                           </div>
                         )}
-                        <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 font-mono text-[10px] text-white">
+                        <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 font-mono text-micro text-white">
                           {next.type === "reel" ? "Reel" : (nextDur ?? "Video")}
                         </span>
                       </div>

@@ -95,7 +95,7 @@ export function ServiceDetailView({
           </div>
 
           <div>
-            <h1 className="font-serif text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            <h1 className="font-serif text-3xl font-normal tracking-tight text-foreground sm:text-4xl">
               {s.name}
             </h1>
             {s.area && (
@@ -119,7 +119,7 @@ export function ServiceDetailView({
           {/* Service Tier Packages */}
           {s.serviceTierRates.length > 0 && (
             <div className="rounded-2xl border bg-card p-5">
-              <h2 className="font-serif text-title font-semibold text-foreground">
+              <h2 className="font-serif text-title font-normal text-foreground">
                 Available Service Packages & Options
               </h2>
               <p className="mt-1 text-meta text-muted-foreground">

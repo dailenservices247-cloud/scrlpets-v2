@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, Package, Star } from "lucide-react";
 import { AppPage } from "@/components/app/AppPage";
+import { PageHeader } from "@/components/primitives/PageHeader";
 import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { getSessionUser } from "@/lib/auth/session";
 import { loginHrefFor } from "@/lib/auth/redirect";
@@ -38,13 +39,14 @@ export default async function OrdersHubPage() {
 
   return (
     <AppPage>
-      <header className="px-4 pb-4 pt-6">
-        <p className="eyebrow">Commerce &amp; Buyer Protection</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Orders & Deals</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Track signed agreements, held deposits, live transit anchors, and verified releases.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Commerce & Buyer Protection"
+        title="Orders & Deals"
+        subtitle="Track signed agreements, held deposits, live transit anchors, and verified releases."
+        backHref="/menu"
+        backLabel="Menu"
+        className="px-4 pb-4 pt-6"
+      />
 
       {/* Pending Verified Reviews Banner */}
       {reviewableHandovers.length > 0 && (

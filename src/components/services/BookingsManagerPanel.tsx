@@ -76,7 +76,8 @@ export function allowedBookingActionsForRole(
 const STATUS_BADGE: Record<ServiceBookingStatus, { label: string; className: string }> = {
   requested: {
     label: "Requested",
-    className: "border-amber-500/40 bg-amber-500/10 text-amber-400",
+    className:
+      "border-amber-700/35 bg-amber-500/12 text-amber-900 dark:border-amber-500/40 dark:text-amber-300",
   },
   accepted: {
     label: "Accepted",
@@ -92,7 +93,7 @@ const STATUS_BADGE: Record<ServiceBookingStatus, { label: string; className: str
   },
   completed: {
     label: "Completed",
-    className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-400",
+    className: "border-secondary/45 bg-secondary/20 text-brand-spine",
   },
   cancelled: {
     label: "Cancelled",

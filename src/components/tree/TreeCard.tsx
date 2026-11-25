@@ -85,7 +85,7 @@ export function TreeCard({
             <span className="block truncate text-sm font-semibold">{creature.name}</span>
             <span className="mt-0.5 block truncate text-xs text-muted-foreground">{subtitle}</span>
             {deceased && (
-              <span className="mt-1 block truncate text-xs font-medium text-amber-400" data-testid="tree-memorial-label">
+              <span className="mt-1 block truncate text-xs font-medium text-amber-800 dark:text-amber-300" data-testid="tree-memorial-label">
                 {t("memorialLabel")}
               </span>
             )}
@@ -102,7 +102,7 @@ export function TreeCard({
                 </span>
               )}
               {creature.creatureRole === "breeding" && (
-                <span className="inline-block rounded-full border border-emerald-500/40 bg-emerald-500/15 px-1.5 text-micro font-semibold text-emerald-600 dark:text-emerald-400">
+                <span className="inline-block rounded-full border border-secondary/45 bg-secondary/20 px-1.5 text-micro font-semibold text-brand-spine">
                   Breeding
                 </span>
               )}

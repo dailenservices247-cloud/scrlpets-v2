@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Bookmark, ChevronRight, FileText, Film, Video } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { AppPage } from "@/components/app/AppPage";
+import { PageHeader } from "@/components/primitives/PageHeader";
 import { getSessionUser } from "@/lib/auth/session";
 import { loginHrefFor } from "@/lib/auth/redirect";
 import { getSavedPosts } from "@/lib/social/reactions";
@@ -27,10 +28,13 @@ export default async function SavedPage() {
 
   return (
     <AppPage>
-      <section className="px-4 pb-3 pt-6">
-        <p className="eyebrow">{t("savedLabel")}</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{t("savedTitle")}</h1>
-      </section>
+      <PageHeader
+        eyebrow={t("savedLabel")}
+        title={t("savedTitle")}
+        backHref="/menu"
+        backLabel="Menu"
+        className="px-4 pb-3 pt-6"
+      />
       <section className="px-4 pb-10">
         {items.length === 0 ? (
           <div

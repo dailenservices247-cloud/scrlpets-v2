@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { CheckCircle2, Package, Star, Truck } from "lucide-react";
 import { AppPage } from "@/components/app/AppPage";
+import { PageHeader } from "@/components/primitives/PageHeader";
 import { getSessionUser } from "@/lib/auth/session";
 import { loginHrefFor } from "@/lib/auth/redirect";
 import { getOrderThread } from "@/lib/orders/thread";
@@ -115,13 +116,14 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
   return (
     <AppPage showBottomNav={false}>
-      <header className="px-3 pb-3 pt-4">
-        <h1 className="text-xl font-semibold">{order.title_snapshot ?? t("untitled")}</h1>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t(`status.${order.status}`)}
-          {order.payout_frozen ? " · Payout Frozen Under Dispute Review" : ""}
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Order Details"
+        title={order.title_snapshot ?? t("untitled")}
+        subtitle={`${t(`status.${order.status}`)}${order.payout_frozen ? " · Payout Frozen Under Dispute Review" : ""}`}
+        backHref="/orders"
+        backLabel="Orders"
+        className="px-3 pb-3 pt-4"
+      />
       <div className="flex flex-col gap-4 px-3 pb-10">
         {/* Prominent Inspection Window Countdown */}
         {order.status === "inspection" && (

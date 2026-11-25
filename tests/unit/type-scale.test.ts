@@ -74,6 +74,24 @@ const GUARDED = [
   "src/components/admin/UserManagementPanel.tsx",
   "src/components/admin/AdminRevenuePanel.tsx",
   "src/components/messaging/DealRoomPanel.tsx",
+  // Wave 1 Brand House uniformity & shared primitives, 2026-11-25.
+  "src/app/brand-os/page.tsx",
+  "src/app/watch/[id]/page.tsx",
+  "src/app/orders/page.tsx",
+  "src/app/orders/[id]/page.tsx",
+  "src/app/groups/page.tsx",
+  "src/app/litters/page.tsx",
+  "src/app/saved/page.tsx",
+  "src/app/cart/page.tsx",
+  "src/components/feed/FeedComposerPrompt.tsx",
+  "src/components/menu/ModernMenuClient.tsx",
+  "src/components/settings/SettingsCenterClient.tsx",
+  "src/components/profile/BrandProfileHeader.tsx",
+  "src/components/profile/CreatureHero.tsx",
+  "src/components/profile/ProfileHeader.tsx",
+  "src/components/primitives/PageHeader.tsx",
+  "src/components/primitives/StatusBadge.tsx",
+  "src/components/primitives/SwitchControl.tsx",
 ];
 
 /**

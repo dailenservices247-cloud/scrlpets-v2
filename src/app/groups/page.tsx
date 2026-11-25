@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { AppPage } from "@/components/app/AppPage";
+import { PageHeader } from "@/components/primitives/PageHeader";
 import { listGroups } from "@/lib/groups/queries";
 
 export const dynamic = "force-dynamic";
@@ -20,13 +21,15 @@ export default async function GroupsPage() {
 
   return (
     <AppPage>
-      <section className="px-4 pb-4 pt-6">
-        <p className="eyebrow">{t("eyebrow")}</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{t("title")}</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground" data-testid="groups-scope-notice">
-          {t("scopeNotice")}
-        </p>
-      </section>
+      <PageHeader
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        subtitle={t("scopeNotice")}
+        subtitleTestId="groups-scope-notice"
+        backHref="/"
+        backLabel="Feed"
+        className="px-4 pb-4 pt-6"
+      />
 
       <div className="px-4 pb-8">
         {groups.length === 0 ? (

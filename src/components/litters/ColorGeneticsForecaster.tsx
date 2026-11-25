@@ -126,7 +126,8 @@ export function ColorGeneticsForecaster({
       {
         name: `Fawn with Black Mask (${maskPct}% mask probability)`,
         percentage: 100 - hasBrindleProb - hasDiluteProb,
-        colorClass: "bg-amber-600/20 text-amber-300 border-amber-500/30",
+        colorClass:
+          "border-amber-700/35 bg-amber-500/15 text-amber-900 dark:border-amber-500/30 dark:text-amber-300",
         barClass: "bg-amber-500",
       },
     ];
@@ -135,7 +136,7 @@ export function ColorGeneticsForecaster({
       results.push({
         name: "Verdino / Dark Brindle (kbr/- expressor)",
         percentage: hasBrindleProb,
-        colorClass: "bg-emerald-600/20 text-emerald-300 border-emerald-500/30",
+        colorClass: "border-secondary/45 bg-secondary/20 text-brand-spine",
         barClass: "bg-emerald-500",
       });
     }
@@ -144,7 +145,8 @@ export function ColorGeneticsForecaster({
       results.push({
         name: "Blue Dilute / Slate (d/d recessive)",
         percentage: hasDiluteProb,
-        colorClass: "bg-blue-600/20 text-blue-300 border-blue-500/30",
+        colorClass:
+          "border-blue-700/35 bg-blue-500/15 text-blue-900 dark:border-blue-500/30 dark:text-blue-300",
         barClass: "bg-blue-500",
       });
     }
@@ -182,13 +184,13 @@ export function ColorGeneticsForecaster({
           {/* Lethal Risk Warning Alert */}
           {isDoubleMerleRisk ? (
             <div
-              className="rounded-lg border border-red-500/40 bg-red-500/15 p-3 text-xs text-red-300 flex items-start gap-2.5"
+              className="rounded-lg border border-destructive/40 bg-destructive/12 p-3 text-xs text-destructive flex items-start gap-2.5"
               data-testid="double-merle-alert"
             >
-              <AlertTriangle className="size-4 text-red-400 shrink-0 mt-0.5" />
+              <AlertTriangle className="size-4 text-destructive shrink-0 mt-0.5" />
               <div>
-                <strong className="font-bold text-red-200">High Risk Genetic Conflict Detected:</strong>
-                <p className="mt-0.5 text-micro text-red-300/90 leading-relaxed">
+                <strong className="font-bold text-destructive">High Risk Genetic Conflict Detected:</strong>
+                <p className="mt-0.5 text-micro text-destructive/90 leading-relaxed">
                   Both Sire and Dam carry the dominant Merle (M) allele. Pairing yields a 25% probability of
                   homozygous Double-Merle (M/M) offspring, associated with severe ocular microphthalmia and auditory
                   deafness. Breeder OS recommends outcrossing to non-merle (m/m).
@@ -196,7 +198,7 @@ export function ColorGeneticsForecaster({
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-micro text-emerald-400 flex items-center gap-2">
+            <div className="rounded-lg border border-secondary/45 bg-secondary/20 px-3 py-1.5 text-micro text-brand-spine flex items-center gap-2">
               <CheckCircle2 className="size-3.5 shrink-0" />
               <span>
                 <strong>Genomic Safety Cleared:</strong> No lethal double-merle or conflicting homozygous recessives detected.
