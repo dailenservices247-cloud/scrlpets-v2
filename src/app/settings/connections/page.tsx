@@ -1,56 +1,95 @@
-import Link from "next/link";
-import { Globe, Share2, ShieldCheck } from "lucide-react";
 import { AppPage } from "@/components/app/AppPage";
 import { PageHeader } from "@/components/primitives/PageHeader";
-import { StatusBadge } from "@/components/primitives/StatusBadge";
+import { ConnectionsClient } from "@/components/settings/ConnectionsClient";
 import { getSessionUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { getOAuthProviderAvailability } from "@/lib/syndication/oauth-providers";
+import type {
+  SocialConnectionItem,
+  SyndicationLogItem,
+} from "@/lib/syndication/connection-types";
 
 export const metadata = {
   title: "Connected Accounts & Social | Scrlpets",
   description: "Inspect linked sign-in providers and cross-platform social sharing channels.",
 };
 
-const SOCIAL_CHANNELS = [
-  {
-    id: "youtube",
-    name: "YouTube",
-    mode: "Embed Import & Web Share Active",
-    oauthNote: "Direct OAuth video publishing queued for Wave 3.",
-    ready: true,
-  },
-  {
-    id: "facebook",
-    name: "Facebook",
-    mode: "Reels/Video Embed & Web Share Active",
-    oauthNote: "Meta Pages API publishing queued for Wave 3 (App Review).",
-    ready: true,
-  },
-  {
-    id: "instagram",
-    name: "Instagram",
-    mode: "Reels/Post Embed & Share Sheet Active",
-    oauthNote: "Instagram Business API publishing queued for Wave 3.",
-    ready: true,
-  },
-  {
-    id: "tiktok",
-    name: "TikTok",
-    mode: "Video Embed & OS Share Sheet Active",
-    oauthNote: "TikTok Content Posting API queued for Wave 3.",
-    ready: true,
-  },
-] as const;
-
-export default async function ConnectionsSettingsPage() {
+export default async function ConnectionsSettingsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ connected?: string; oauth_error?: string }>;
+}) {
   await getSessionUser();
+  const resolvedSearch = searchParams
+    ? await searchParams
+    : ({} as { connected?: string; oauth_error?: string });
+
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   const identities = user?.identities ?? [];
-  const providers = new Set(identities.map((i) => i.provider));
+  const connectedProviders = identities.map((i) => i.provider);
+
+  let connections: SocialConnectionItem[] = [];
+  let logs: SyndicationLogItem[] = [];
+
+  if (user) {
+    const [connRes, logRes] = await Promise.all([
+      supabase
+        .from("social_connections")
+        .select(
+          "id,brand_id,platform,account_handle,external_account_id,channel_rss_url,auto_syndicate,status,last_synced_at",
+        )
+        .eq("profile_id", user.id)
+        .order("updated_at", { ascending: false }),
+      supabase
+        .from("syndication_logs")
+        .select("id,platform,status,detail,external_post_url,created_at")
+        .eq("author_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(10),
+    ]);
+
+    connections = ((connRes.data ?? []) as {
+      id: string;
+      brand_id: string | null;
+      platform: SocialConnectionItem["platform"];
+      account_handle: string | null;
+      external_account_id: string | null;
+      channel_rss_url: string | null;
+      auto_syndicate: boolean;
+      status: SocialConnectionItem["status"];
+      last_synced_at: string | null;
+    }[]).map((row) => ({
+      id: row.id,
+      brandId: row.brand_id,
+      platform: row.platform,
+      accountHandle: row.account_handle,
+      externalAccountId: row.external_account_id,
+      channelRssUrl: row.channel_rss_url,
+      autoSyndicate: row.auto_syndicate,
+      status: row.status,
+      lastSyncedAt: row.last_synced_at,
+    }));
+
+    logs = ((logRes.data ?? []) as {
+      id: string;
+      platform: string;
+      status: SyndicationLogItem["status"];
+      detail: string | null;
+      external_post_url: string | null;
+      created_at: string;
+    }[]).map((row) => ({
+      id: row.id,
+      platform: row.platform,
+      status: row.status,
+      detail: row.detail,
+      externalPostUrl: row.external_post_url,
+      createdAt: row.created_at,
+    }));
+  }
 
   return (
     <AppPage>
@@ -58,84 +97,20 @@ export default async function ConnectionsSettingsPage() {
         <PageHeader
           eyebrow="Account Center"
           title="Connected Accounts & Social"
-          subtitle="Review linked sign-in providers and cross-platform video & share integrations."
+          subtitle="Link YouTube channel sync, OAuth providers, and outbound webhooks."
           backHref="/settings"
           backLabel="Settings"
         />
 
-        <div className="space-y-6 pb-8">
-          <section className="premium-panel rounded-2xl p-4 sm:p-5" data-testid="connected-auth-providers">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="size-4.5 text-brand-link" aria-hidden />
-              <h2 className="text-ui font-semibold text-foreground">Sign-In Providers</h2>
-            </div>
-            <p className="mt-1 text-meta text-muted-foreground">
-              Identity providers attached to your Scrlpets account ({user?.email ?? "Signed in"}).
-            </p>
-
-            <div className="mt-4 divide-y divide-border/50 rounded-xl border border-border/60 bg-background/40">
-              {[
-                { key: "email", label: "Email & Password / One-Time Code" },
-                { key: "google", label: "Google Account (OAuth)" },
-                { key: "apple", label: "Apple ID (Sign in with Apple)" },
-              ].map((item) => {
-                const connected = providers.has(item.key);
-                return (
-                  <div key={item.key} className="flex items-center justify-between gap-3 px-3.5 py-3">
-                    <span className="text-meta font-medium text-foreground">{item.label}</span>
-                    <StatusBadge tone={connected ? "spine" : "neutral"}>
-                      {connected ? "Connected" : "Not linked"}
-                    </StatusBadge>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="premium-panel rounded-2xl p-4 sm:p-5" data-testid="connected-social-channels">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Share2 className="size-4.5 text-brand-link" aria-hidden />
-                <h2 className="text-ui font-semibold text-foreground">
-                  Cross-Platform Publishing &amp; Embeds
-                </h2>
-              </div>
-              <StatusBadge tone="amber">OAuth Sync · Wave 3</StatusBadge>
-            </div>
-            <p className="mt-1 text-meta text-muted-foreground">
-              Import videos from external platforms into Scrlpets feeds today, and share out via
-              1-tap share actions. Direct multi-account OAuth auto-posting rolls out next.
-            </p>
-
-            <div className="mt-4 divide-y divide-border/50 rounded-xl border border-border/60 bg-background/40">
-              {SOCIAL_CHANNELS.map((ch) => (
-                <div
-                  key={ch.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <Globe className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                      <span className="text-meta font-semibold text-foreground">{ch.name}</span>
-                    </div>
-                    <p className="mt-0.5 text-micro text-muted-foreground">{ch.mode}</p>
-                    <p className="text-micro text-muted-foreground/80">{ch.oauthNote}</p>
-                  </div>
-                  <StatusBadge tone={ch.ready ? "spine" : "neutral"}>Share &amp; Embed</StatusBadge>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link
-                href="/compose?mode=post"
-                className="inline-flex min-h-10 items-center rounded-xl border border-primary/40 bg-primary/15 px-3.5 text-meta font-semibold text-brand-link transition hover:bg-primary/25"
-              >
-                Import Video Link in Composer →
-              </Link>
-            </div>
-          </section>
-        </div>
+        <ConnectionsClient
+          email={user?.email ?? null}
+          connectedProviders={connectedProviders}
+          connections={connections}
+          logs={logs}
+          oauthAvailability={getOAuthProviderAvailability()}
+          connectedParam={resolvedSearch.connected ?? null}
+          oauthErrorParam={resolvedSearch.oauth_error ?? null}
+        />
       </div>
     </AppPage>
   );

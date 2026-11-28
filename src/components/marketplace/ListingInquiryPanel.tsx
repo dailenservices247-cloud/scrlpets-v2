@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MessageCircle, ShieldCheck } from "lucide-react";
 import { capture } from "@/lib/analytics";
+import { InquiryAiAssist } from "@/components/ai/InquiryAiAssist";
 import { startListingInquiry } from "@/lib/marketplace/actions";
 
 function errorKey(error: string): string {
@@ -23,12 +24,14 @@ export function ListingInquiryPanel({
   priceCents,
   viewerId,
   viewerIsOperator,
+  isAnimal = false,
 }: {
   listingId: string;
   sellerId: string;
   priceCents: number;
   viewerId?: string | null;
   viewerIsOperator: boolean;
+  isAnimal?: boolean;
 }) {
   const t = useTranslations("marketplace");
   const locale = useLocale();
@@ -71,14 +74,14 @@ export function ListingInquiryPanel({
             {price}
           </h2>
         </div>
-        <span className="rounded-full border border-secondary/40 bg-secondary/10 px-2.5 py-1 text-xs text-secondary-foreground">
+        <span className="rounded-full border border-secondary/45 bg-secondary/20 px-2.5 py-1 text-xs text-brand-spine">
           {t("inquiryOnly")}
         </span>
       </div>
 
-      <div className="mt-4 flex gap-3 rounded-xl border border-secondary/30 bg-secondary/10 p-3">
+      <div className="mt-4 flex gap-3 rounded-xl border border-secondary/35 bg-secondary/15 p-3">
         <ShieldCheck
-          className="mt-0.5 size-5 shrink-0 text-secondary-foreground"
+          className="mt-0.5 size-5 shrink-0 text-brand-spine"
           aria-hidden
         />
         <div>
@@ -116,6 +119,10 @@ export function ListingInquiryPanel({
           <MessageCircle className="size-4" aria-hidden />
           {t("signIn")}
         </Link>
+      )}
+
+      {!isSeller && viewerId && (
+        <InquiryAiAssist priceFormatted={price} isAnimal={isAnimal} />
       )}
 
       {error && (

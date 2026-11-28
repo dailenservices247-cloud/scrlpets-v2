@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   CheckCircle2,
 } from "lucide-react";
+import { GeneticsPlainSummary } from "@/components/ai/GeneticsPlainSummary";
 import { cn } from "@/lib/utils";
 
 export type AllelePair = [string, string];
@@ -420,6 +421,13 @@ export function ColorGeneticsForecaster({
               </div>
             </div>
           </div>
+
+          <GeneticsPlainSummary
+            sireName={sireName}
+            damName={damName}
+            lociSummary={projectedPhenotypes.map((p) => p.name).join("; ")}
+            hasDoubleMerleRisk={isDoubleMerleRisk}
+          />
         </div>
       )}
     </div>

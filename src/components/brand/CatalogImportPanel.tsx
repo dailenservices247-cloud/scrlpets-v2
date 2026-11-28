@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Download, FileSpreadsheet, PackagePlus, AlertCircle, CheckCircle2, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import { Download, FileSpreadsheet, Globe, PackagePlus, AlertCircle, CheckCircle2, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { parseCatalogCsv, SAMPLE_CATALOG_CSV, type ParsedCatalogRow, type RowValidationError } from "@/lib/brands/catalog-importer";
-import { bulkImportCatalog } from "@/lib/brands/catalog-actions";
+import { bulkImportCatalog, importShopifyStoreAction } from "@/lib/brands/catalog-actions";
 import { formatPrice } from "@/lib/shop/format";
 
 export function CatalogImportPanel({
@@ -18,6 +18,8 @@ export function CatalogImportPanel({
   const [validationErrors, setValidationErrors] = useState<RowValidationError[]>([]);
   const [showPreview, setShowPreview] = useState(false);
   const [successCount, setSuccessCount] = useState<number | null>(null);
+  const [shopifyUrl, setShopifyUrl] = useState("");
+  const [shopifyMessage, setShopifyMessage] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -71,6 +73,28 @@ export function CatalogImportPanel({
     });
   }
 
+  function handleShopifySync() {
+    if (!shopifyUrl.trim()) return;
+    setApiError(null);
+    setSuccessCount(null);
+    setShopifyMessage(null);
+
+    startTransition(async () => {
+      const res = await importShopifyStoreAction({
+        brandId,
+        storeUrl: shopifyUrl.trim(),
+      });
+      if (!res.ok) {
+        setApiError(res.error ?? "Failed to sync Shopify catalog.");
+        return;
+      }
+      setShopifyUrl("");
+      setShopifyMessage(
+        `Synced ${res.importedCount} product${res.importedCount === 1 ? "" : "s"} (${res.variantCount} variant SKU${res.variantCount === 1 ? "" : "s"}) into ${brandName}.`,
+      );
+    });
+  }
+
   return (
     <div className="premium-panel rounded-2xl p-4 sm:p-5" data-testid="catalog-import-panel">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -117,6 +141,13 @@ export function CatalogImportPanel({
           <span>
             Successfully imported <strong>{successCount}</strong> product{successCount === 1 ? "" : "s"} into <strong>{brandName}</strong>. They are now live on the marketplace.
           </span>
+        </div>
+      )}
+
+      {shopifyMessage && (
+        <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-secondary/45 bg-secondary/20 p-3 text-xs text-brand-spine">
+          <CheckCircle2 className="size-4 shrink-0" />
+          <span>{shopifyMessage}</span>
         </div>
       )}
 
@@ -235,6 +266,43 @@ export function CatalogImportPanel({
           )}
         </div>
       )}
+
+      {/* Shopify Storefront Sync */}
+      <div
+        className="mt-5 border-t border-border/60 pt-4 space-y-2.5"
+        data-testid="shopify-import-section"
+      >
+        <div className="flex items-center gap-2">
+          <Globe className="size-4 text-brand-link" aria-hidden />
+          <div>
+            <p className="text-xs font-semibold text-foreground">
+              Sync Shopify Store Catalog
+            </p>
+            <p className="text-micro text-muted-foreground">
+              Import supplies &amp; merch directly from any public Shopify storefront (<code className="font-mono">/products.json</code>), including variant sizes and stock.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="url"
+            value={shopifyUrl}
+            onChange={(e) => setShopifyUrl(e.target.value)}
+            placeholder="https://yourstore.myshopify.com"
+            data-testid="shopify-store-url-input"
+            className="min-h-10 flex-1 rounded-xl border border-input bg-transparent px-3 py-2 text-xs text-foreground"
+          />
+          <button
+            type="button"
+            disabled={isPending || !shopifyUrl.trim()}
+            onClick={handleShopifySync}
+            data-testid="sync-shopify-btn"
+            className="min-h-10 shrink-0 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
+          >
+            {isPending ? "Syncing..." : "Sync Shopify Store"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

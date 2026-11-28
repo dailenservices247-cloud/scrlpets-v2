@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import { Calendar, CheckCircle2, Clock, MessageSquare, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/shop/format";
-import { transitionServiceBooking } from "@/lib/services/booking-actions";
+import {
+  startServiceBookingOrder,
+  transitionServiceBooking,
+} from "@/lib/services/booking-actions";
 import type {
   ServiceBookingRecord,
   ServiceBookingStatus,
@@ -89,7 +92,7 @@ const STATUS_BADGE: Record<ServiceBookingStatus, { label: string; className: str
   },
   funds_held: {
     label: "Held Payment",
-    className: "border-secondary/40 bg-secondary/15 text-secondary-foreground",
+    className: "border-secondary/45 bg-secondary/20 text-brand-spine",
   },
   completed: {
     label: "Completed",
@@ -160,6 +163,32 @@ export function BookingsManagerPanel({
         ),
       );
       router.refresh();
+    });
+  }
+
+  function startBookingPayment(booking: ServiceBookingRecord) {
+    setError(null);
+    startTransition(async () => {
+      const res = await startServiceBookingOrder(booking.id);
+      if (!res.ok) {
+        if (res.error === "payments_disabled") {
+          setError("Held payments are not currently enabled on this environment.");
+        } else if (res.error === "seller_cannot_receive_payouts") {
+          setError("This provider has not finished Stripe payout onboarding yet.");
+        } else if (res.error === "booking_not_priced") {
+          setError("This booking does not have a valid price quote yet.");
+        } else {
+          setError(res.error || "Unable to create booking Held Payment order.");
+        }
+        return;
+      }
+
+      setBookings((prev) =>
+        prev.map((item) =>
+          item.id === booking.id ? { ...item, orderId: res.orderId } : item,
+        ),
+      );
+      router.push(`/orders/${res.orderId}`);
     });
   }
 
@@ -323,6 +352,20 @@ export function BookingsManagerPanel({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {role === "buyer" &&
+                      b.status === "accepted" &&
+                      !b.orderId &&
+                      (b.quotedPriceCents ?? 0) > 0 && (
+                        <Button
+                          size="sm"
+                          variant="default"
+                          disabled={isPending}
+                          onClick={() => startBookingPayment(b)}
+                          data-testid={`booking-pay-${b.id}`}
+                        >
+                          Proceed to Held Payment
+                        </Button>
+                      )}
                     {actions.includes("accept") && (
                       <Button
                         size="sm"

@@ -20,7 +20,7 @@ import {
   setOrderAddresses,
   type OrderResult,
 } from "@/lib/orders/actions";
-import { startOrderPayment } from "@/lib/payments/actions";
+import { startOrderCheckoutSession } from "@/lib/payments/actions";
 
 /**
  * The order's controls.
@@ -366,7 +366,7 @@ export function OrderActions({
                 );
               })()}
 
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-500">
+              <div className="rounded-lg border border-amber-700/35 bg-amber-500/12 p-2.5 text-xs text-amber-900 dark:border-amber-500/40 dark:text-amber-300">
                 <p className="font-medium">⚠️ Important Custody Transfer Rule</p>
                 <p className="mt-0.5 text-micro text-muted-foreground">
                   Do NOT give this code or present the QR to the seller or driver until you have inspected the animal and hold physical custody. Once entered, physical custody is transferred and the Held Payment Guarantee triggers settlement.
@@ -456,14 +456,23 @@ export function OrderActions({
                 onClick={async () => {
                   setBusy(true);
                   setError(null);
-                  const res = await startOrderPayment(order.id, "deposit");
+                  const res = await startOrderCheckoutSession(order.id, "deposit");
                   setBusy(false);
-                  if (!res.ok) setError(res.error);
-                  else router.refresh();
+                  if (!res.ok) {
+                    setError(
+                      res.error === "not_configured"
+                        ? "Card checkout is not configured in this environment yet."
+                        : res.error === "payments_disabled"
+                          ? "Held payments are not currently enabled on this environment."
+                          : res.error,
+                    );
+                  } else {
+                    window.location.assign(res.checkoutUrl);
+                  }
                 }}
                 data-testid="pay-deposit-btn"
               >
-                {busy ? "Processing..." : "Pay Deposit (Stage 1)"}
+                {busy ? "Redirecting..." : "Pay Deposit (Stage 1)"}
               </Button>
             )}
             <Button
@@ -473,14 +482,30 @@ export function OrderActions({
               onClick={async () => {
                 setBusy(true);
                 setError(null);
-                const res = await startOrderPayment(order.id, order.status === "deposit_held" ? "balance" : "full");
+                const res = await startOrderCheckoutSession(
+                  order.id,
+                  order.status === "deposit_held" ? "balance" : "full",
+                );
                 setBusy(false);
-                if (!res.ok) setError(res.error);
-                else router.refresh();
+                if (!res.ok) {
+                  setError(
+                    res.error === "not_configured"
+                      ? "Card checkout is not configured in this environment yet."
+                      : res.error === "payments_disabled"
+                        ? "Held payments are not currently enabled on this environment."
+                        : res.error,
+                  );
+                } else {
+                  window.location.assign(res.checkoutUrl);
+                }
               }}
               data-testid="pay-balance-btn"
             >
-              {busy ? "Processing..." : order.status === "deposit_held" ? "Pay Remaining Balance (Stage 2)" : "Pay in Full"}
+              {busy
+                ? "Redirecting..."
+                : order.status === "deposit_held"
+                  ? "Pay Remaining Balance (Stage 2)"
+                  : "Pay in Full"}
             </Button>
           </div>
         </div>

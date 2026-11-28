@@ -114,6 +114,7 @@ export async function createPost(formData: FormData): Promise<ActionResult> {
     void dispatchSyndication({
       postId: createdPost.id,
       authorId: user.id,
+      brandId: attribution.brand_id,
       body: body.trim() || null,
       mediaUrl,
       contentType,

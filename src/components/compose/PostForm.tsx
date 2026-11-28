@@ -13,6 +13,7 @@ import { isEmbedUrl, parseEmbedUrl, resolveMediaProvider } from "@/lib/media/emb
 import { EmbedPlayer } from "@/components/feed/EmbedPlayer";
 import { CreaturePicker } from "./CreaturePicker";
 import { Button } from "@/components/ui/button";
+import { ComposerAiAssist } from "@/components/ai/ComposerAiAssist";
 import { capture } from "@/lib/analytics";
 import type { MyGroup } from "@/lib/groups/queries";
 import {
@@ -343,6 +344,13 @@ export function PostForm(props: PostFormProps) {
         onChange={(e) => setBody(e.target.value)}
         data-testid="post-body"
       />
+      {!isEditing && (
+        <ComposerAiAssist
+          mode="post"
+          draft={body}
+          onApply={(suggestion) => setBody(suggestion)}
+        />
+      )}
 
       {/* Facebook-style 'Add to your post' bar — accessible & Brand House aligned */}
       {!isEditing && (

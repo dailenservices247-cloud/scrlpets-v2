@@ -2,9 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/auth/session";
+import { createCheckoutSession, isStripeConfigured } from "@/lib/payments/stripe";
+import { isSubscriptionsEnabled } from "./queries";
 
 export type SubscriptionResult =
   | { ok: true; subscriptionId?: string }
+  | { ok: false; error: string };
+
+export type SubscriptionCheckoutResult =
+  | { ok: true; checkoutUrl: string; sessionId: string }
   | { ok: false; error: string };
 
 /**
@@ -50,4 +57,58 @@ export async function resumeSubscription(): Promise<SubscriptionResult> {
   if (error) return { ok: false, error: error.message };
   revalidatePath("/settings/subscription");
   return { ok: true };
+}
+
+/**
+ * Start a Stripe Checkout Session for a paid subscription tier.
+ * Webhook `checkout.session.completed` calls `activate_paid_subscription`.
+ */
+export async function startSubscriptionCheckout(
+  tierKey: string,
+): Promise<SubscriptionCheckoutResult> {
+  const user = await getSessionUser();
+  if (!user) return { ok: false, error: "auth_required" };
+  if (!(await isSubscriptionsEnabled())) return { ok: false, error: "subscriptions_disabled" };
+  if (!isStripeConfigured()) return { ok: false, error: "not_configured" };
+
+  const supabase = await createClient();
+  const { data: tierRow, error: tierError } = await supabase
+    .from("subscription_tiers")
+    .select("key,name,monthly_price_cents,description,enabled")
+    .eq("key", tierKey)
+    .maybeSingle();
+
+  if (tierError || !tierRow) return { ok: false, error: "unknown_tier" };
+  const tier = tierRow as {
+    key: string;
+    name: string;
+    monthly_price_cents: number;
+    description: string | null;
+    enabled: boolean;
+  };
+  if (!tier.enabled) return { ok: false, error: "tier_not_available" };
+  if (!Number.isFinite(tier.monthly_price_cents) || tier.monthly_price_cents <= 0) {
+    return { ok: false, error: "free_tier_no_checkout" };
+  }
+
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const session = await createCheckoutSession({
+    mode: "subscription",
+    amountCents: tier.monthly_price_cents,
+    currency: "usd",
+    recurringInterval: "month",
+    productName: `Scrlpets ${tier.name}`,
+    productDescription: tier.description ?? undefined,
+    successUrl: `${base}/settings/subscription?upgraded=1`,
+    cancelUrl: `${base}/settings/subscription?cancelled=1`,
+    customerEmail: user.email ?? null,
+    clientReferenceId: user.id,
+    metadata: {
+      profile_id: user.id,
+      tier_key: tier.key,
+    },
+  });
+
+  if (!session.ok) return { ok: false, error: session.reason };
+  return { ok: true, checkoutUrl: session.data.url, sessionId: session.data.id };
 }

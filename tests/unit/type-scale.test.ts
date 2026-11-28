@@ -92,6 +92,18 @@ const GUARDED = [
   "src/components/primitives/PageHeader.tsx",
   "src/components/primitives/StatusBadge.tsx",
   "src/components/primitives/SwitchControl.tsx",
+  // Waves 2 & 3 components, 2026-11-25.
+  "src/components/feed/tiles/PromoClickLink.tsx",
+  "src/components/watch/VideoViewTracker.tsx",
+  "src/components/watch/TipCreatorModal.tsx",
+  "src/components/watch/CreatorShopShelf.tsx",
+  "src/components/watch/WatchSponsoredCard.tsx",
+  "src/components/watch/CreatorMonetizationPanel.tsx",
+  "src/components/settings/ConnectionsClient.tsx",
+  "src/app/settings/connections/page.tsx",
+  "src/components/ai/ComposerAiAssist.tsx",
+  "src/components/ai/InquiryAiAssist.tsx",
+  "src/components/ai/GeneticsPlainSummary.tsx",
 ];
 
 /**

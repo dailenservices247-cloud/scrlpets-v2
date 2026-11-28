@@ -16,6 +16,7 @@ import { ShareButton } from "@/components/share/ShareButton";
 import { loginHrefFor } from "@/lib/auth/redirect";
 import { realmTransitionName } from "@/lib/feed/realm-transition";
 import { ReelScrim } from "./ReelScrim";
+import { VideoViewTracker } from "@/components/watch/VideoViewTracker";
 import type { PostSocialContext } from "@/lib/social/reactions";
 
 // F4 / A4: vertical snap-scroll reel realm. F6 / A20: the FB/TikTok viewer
@@ -269,6 +270,7 @@ export function ReelRealm({
 
   return (
     <main className="relative bg-black" data-testid="reel-realm">
+      <VideoViewTracker postId={activeId} />
       <div className="absolute left-3 top-3 z-20 flex items-center gap-2">
         <Link
           href="/"

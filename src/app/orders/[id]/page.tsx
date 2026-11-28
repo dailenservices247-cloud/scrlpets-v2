@@ -27,8 +27,16 @@ import { formatPrice } from "@/lib/shop/format";
  * this is a thread about a transaction, where membership is a fact of the order.
  * A driver does not need the buyer's permission to say they are running late.
  */
-export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function OrderPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ payment?: string }>;
+}) {
   const { id } = await params;
+  const resolvedSearch = searchParams ? await searchParams : {};
+  const paymentState = resolvedSearch.payment;
   const t = await getTranslations("orderThread");
   const user = await getSessionUser();
   if (!user) redirect(loginHrefFor(`/orders/${id}`));
@@ -125,6 +133,20 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         className="px-3 pb-3 pt-4"
       />
       <div className="flex flex-col gap-4 px-3 pb-10">
+        {(paymentState === "success" || paymentState === "cancelled") && (
+          <div
+            data-testid="order-payment-banner"
+            className={
+              paymentState === "success"
+                ? "rounded-2xl border border-secondary/45 bg-secondary/20 px-4 py-3 text-xs text-brand-spine"
+                : "rounded-2xl border border-amber-700/35 bg-amber-500/12 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/40 dark:text-amber-300"
+            }
+          >
+            {paymentState === "success"
+              ? "Checkout completed. Held Payment confirmation updates automatically as soon as Stripe settles the payment webhook."
+              : "Checkout was cancelled. No charge was captured and your order remains awaiting payment."}
+          </div>
+        )}
         {/* Prominent Inspection Window Countdown */}
         {order.status === "inspection" && (
           <OrderInspectionBanner

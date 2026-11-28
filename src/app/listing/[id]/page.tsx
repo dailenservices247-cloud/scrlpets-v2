@@ -141,6 +141,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
           priceCents={marketplace.priceCents}
           viewerId={user?.id}
           viewerIsOperator={viewerIsOperator}
+          isAnimal={Boolean(creatureId)}
         />
         {adoption ? (
           <AdoptionApplicationForm

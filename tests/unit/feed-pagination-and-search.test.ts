@@ -23,6 +23,7 @@ function makeRow(index: number, overrides: Partial<{
   id: string;
   kind: string;
   subtype: string | null;
+  title: string;
   created_at: string;
   author_id: string;
 }> = {}) {
@@ -39,7 +40,7 @@ function makeRow(index: number, overrides: Partial<{
     creature_name: null,
     creature_slug: null,
     creature_avatar: null,
-    title: `Post #${index}`,
+    title: overrides.title ?? `Post #${index}`,
     media_url: null,
     created_at: overrides.created_at ?? `2026-10-${day}T12:00:00Z`,
     updated_at: overrides.created_at ?? `2026-10-${day}T12:00:00Z`,
@@ -175,6 +176,18 @@ describe("cursor-paginated feed", () => {
       expect(ok.entries[0].canManage).toBe(true);
       expect(ok.entries[1].canManage).toBe(false);
     }
+  });
+
+  it("excludes E2E fixture listings while keeping seeded listings and E2E posts when excludeListings is false", async () => {
+    const { sliceAndShapeFeedPage } = await import("@/lib/feed/query");
+    const rows = [
+      makeRow(1, { kind: "listing", title: "Champion pup" }),
+      makeRow(2, { kind: "listing", title: "E2E listing 1" }),
+      makeRow(3, { kind: "post", title: "E2E post 1" }),
+    ];
+
+    const page = sliceAndShapeFeedPage(rows, "following", 10, false);
+    expect(page.items.map((i) => i.title)).toEqual(["Champion pup", "E2E post 1"]);
   });
 });
 

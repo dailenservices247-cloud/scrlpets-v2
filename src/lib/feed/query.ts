@@ -199,9 +199,14 @@ export function sliceAndShapeFeedPage(
     hasMore && tail ? { createdAt: tail.created_at, id: tail.id } : null;
 
   const items = pageRows.map(rowToFeedItem);
+  // Production (`excludeListings = true`) hides all listings from `/`. Under
+  // `E2E_KEEP_FIXTURES=1` (`excludeListings = false`), retain seeded demo
+  // listings for realm/a11y/feed specs while excluding transient `E2E *`
+  // listings so `applyDensityCaps` (1 per 8 items) never starves seeded
+  // `tile-listing` cards mid-suite. `E2E *` posts remain visible on `/`.
   const socialItems = excludeListings
     ? items.filter((it) => it.type !== "listing")
-    : items;
+    : items.filter((it) => !(it.type === "listing" && isE2EDemoItem(it)));
   if (tab === "for_you") {
     socialItems.sort((a, b) => {
       if (speciesInterests.length > 0) {
@@ -252,7 +257,9 @@ export async function getFeed(
   // paid promotions/sponsorships. 'For sale' animal listings belong in the Market
   // (/market), never organic social streams. Fixture listings are retained only
   // during test harness runs when E2E_KEEP_FIXTURES=1.
-  const socialItems = hideFixtures() ? items.filter((it) => it.type !== "listing") : items;
+  const socialItems = hideFixtures()
+    ? items.filter((it) => it.type !== "listing")
+    : items.filter((it) => !(it.type === "listing" && isE2EDemoItem(it)));
   if (tab === "for_you") socialItems.sort((a, b) => hashId(a.id) - hashId(b.id));
   return applyDensityCaps(socialItems);
 }

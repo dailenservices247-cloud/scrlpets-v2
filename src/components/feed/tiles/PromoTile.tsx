@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ExternalLink, Globe } from "lucide-react";
 import type { FeedItem } from "@/lib/feed/types";
 import type { PostSocialContext } from "@/lib/social/reactions";
@@ -8,6 +7,7 @@ import { FormattedBody } from "../FormattedBody";
 import { FeedCardShell } from "../FeedCardShell";
 import { TileMedia } from "../TileMedia";
 import { realmTransitionName } from "@/lib/feed/realm-transition";
+import { PromoClickLink } from "./PromoClickLink";
 
 export function PromoTile({
   item,
@@ -33,15 +33,15 @@ export function PromoTile({
         {ad.caption && <FormattedBody content={ad.caption} />}
         {ad.actionLinkText && (
           <div>
-            <Link
+            <PromoClickLink
+              promoId={item.id}
               href={ad.destinationUrl}
-              target={isExternal ? "_blank" : undefined}
-              rel={isExternal ? "noopener noreferrer" : undefined}
+              isExternal={isExternal}
               className="inline-block font-semibold text-brand-link hover:underline text-sm"
-              data-testid="ad-action-link"
+              testId="ad-action-link"
             >
               {ad.actionLinkText}
-            </Link>
+            </PromoClickLink>
           </div>
         )}
       </div>
@@ -55,12 +55,12 @@ export function PromoTile({
         />
 
         {/* Docked Facebook-Style Call-to-Action Card */}
-        <Link
+        <PromoClickLink
+          promoId={item.id}
           href={ad.destinationUrl}
-          target={isExternal ? "_blank" : undefined}
-          rel={isExternal ? "noopener noreferrer" : undefined}
+          isExternal={isExternal}
           className="flex items-center justify-between gap-3 border-t border-border/70 bg-card/95 px-4 py-3 transition hover:bg-muted/50"
-          data-testid="tile-destination-promo"
+          testId="tile-destination-promo"
         >
           <div className="min-w-0 flex-1 space-y-0.5">
             <p className="flex items-center gap-1 text-micro font-semibold uppercase tracking-wider text-muted-foreground">
@@ -77,7 +77,7 @@ export function PromoTile({
               {isExternal && <ExternalLink className="size-3 opacity-70" aria-hidden />}
             </span>
           </div>
-        </Link>
+        </PromoClickLink>
       </div>
 
       {/* Sponsored Meta & Share Row (promos are not posts rows, so post-FK reaction/comment bars are omitted) */}

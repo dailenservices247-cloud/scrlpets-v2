@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Film, PawPrint, Tag, Tv } from "lucide-react";
+import { ArrowLeft, Eye, Film, PawPrint, Tag, Tv } from "lucide-react";
 import { AppPage } from "@/components/app/AppPage";
 import { TheaterPlayer } from "@/components/watch/TheaterPlayer";
+import { VideoViewTracker } from "@/components/watch/VideoViewTracker";
+import { TipCreatorModal } from "@/components/watch/TipCreatorModal";
+import { CreatorShopShelf } from "@/components/watch/CreatorShopShelf";
+import { WatchSponsoredCard } from "@/components/watch/WatchSponsoredCard";
 import { FormattedBody } from "@/components/feed/FormattedBody";
 import { ContentOwnerActions } from "@/components/content/ContentOwnerActions";
 import { ReportButton } from "@/components/social/ReportButton";
@@ -17,8 +21,11 @@ import { getManageableBrandIds } from "@/lib/brands/queries";
 import { getReactionSummary, isSaved } from "@/lib/social/reactions";
 import { getComments } from "@/lib/social/comments";
 import { isFollowing } from "@/lib/social/follows";
+import { isPaymentsEnabled } from "@/lib/orders/queries";
+import { isStripeConfigured } from "@/lib/payments/stripe";
 import { relativeTime } from "@/lib/feed/relative-time";
 import { formatDurationSeconds, parseEmbedUrl } from "@/lib/media/embeds";
+import { getCreatorWatchMonetizationData } from "@/lib/watch/monetization-queries";
 import {
   getUpNextVideos,
   getWatchVideoById,
@@ -29,25 +36,39 @@ export const dynamic = "force-dynamic";
 
 export default async function LongVideoDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ tipped?: string; tip_cancelled?: string }>;
 }) {
   const { id } = await params;
+  const resolvedSearch = searchParams ? await searchParams : {};
   const video = await getWatchVideoById(id);
   if (!video || video.type !== "long_video") notFound();
 
   const user = await getSessionUser();
-  const [upNext, reactions, saved, comments, manageableBrandIds, viewerFollowing] =
-    await Promise.all([
-      getUpNextVideos(video, 8),
-      getReactionSummary(video.id, user?.id),
-      user ? isSaved(user.id, video.id) : Promise.resolve(false),
-      getComments(video.id, user?.id),
-      user ? getManageableBrandIds(user.id) : Promise.resolve([]),
-      user && user.id !== video.author.id
-        ? isFollowing(user.id, video.author.id)
-        : Promise.resolve(false),
-    ]);
+  const [
+    upNext,
+    reactions,
+    saved,
+    comments,
+    manageableBrandIds,
+    viewerFollowing,
+    monetization,
+    paymentsEnabled,
+  ] = await Promise.all([
+    getUpNextVideos(video, 8),
+    getReactionSummary(video.id, user?.id),
+    user ? isSaved(user.id, video.id) : Promise.resolve(false),
+    getComments(video.id, user?.id),
+    user ? getManageableBrandIds(user.id) : Promise.resolve([]),
+    user && user.id !== video.author.id
+      ? isFollowing(user.id, video.author.id)
+      : Promise.resolve(false),
+    getCreatorWatchMonetizationData(video.author.id),
+    isPaymentsEnabled(),
+  ]);
+  const stripeConfigured = isStripeConfigured();
 
   const canManage =
     user?.id === video.author.id ||
@@ -84,6 +105,23 @@ export default async function LongVideoDetailPage({
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-3 py-5 sm:px-6 lg:flex-row lg:items-start">
           {/* Primary 16:9 Theater Column */}
           <div className="min-w-0 flex-1 space-y-4">
+            <VideoViewTracker postId={video.id} />
+
+            {(resolvedSearch.tipped === "1" || resolvedSearch.tip_cancelled === "1") && (
+              <div
+                data-testid="watch-tip-banner"
+                className={
+                  resolvedSearch.tipped === "1"
+                    ? "rounded-2xl border border-secondary/45 bg-secondary/20 px-4 py-2.5 text-xs text-brand-spine"
+                    : "rounded-2xl border border-amber-700/35 bg-amber-500/12 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-500/40 dark:text-amber-300"
+                }
+              >
+                {resolvedSearch.tipped === "1"
+                  ? "Thank you for supporting this creator! Your tip is settling via Stripe."
+                  : "Tip checkout was cancelled."}
+              </div>
+            )}
+
             <TheaterPlayer
               title={video.title ?? "Scrlpets Video"}
               mediaProvider={video.mediaProvider}
@@ -101,7 +139,19 @@ export default async function LongVideoDetailPage({
                 >
                   Long Video
                 </span>
-                {durationLabel && <span className="font-mono">{durationLabel}</span>}
+                <span
+                  className="inline-flex items-center gap-1 font-mono"
+                  data-testid="watch-view-count"
+                >
+                  <Eye className="size-3.5" aria-hidden />
+                  {video.viewCount.toLocaleString()} {video.viewCount === 1 ? "view" : "views"}
+                </span>
+                {durationLabel && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span className="font-mono">{durationLabel}</span>
+                  </>
+                )}
                 <span aria-hidden>·</span>
                 <time dateTime={video.createdAt}>{relativeTime(video.createdAt)}</time>
               </div>
@@ -171,6 +221,17 @@ export default async function LongVideoDetailPage({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <TipCreatorModal
+                    recipientId={video.author.id}
+                    recipientName={actorName}
+                    postId={video.id}
+                    tipsEnabled={monetization.settings.tipsEnabled}
+                    canReceivePayouts={monetization.canReceivePayouts}
+                    paymentsEnabled={paymentsEnabled}
+                    stripeConfigured={stripeConfigured}
+                    signedIn={Boolean(user)}
+                    isSelf={user?.id === video.author.id}
+                  />
                   {user && user.id !== video.author.id && !video.brand && (
                     <FollowButton
                       targetProfileId={video.author.id}
@@ -250,6 +311,18 @@ export default async function LongVideoDetailPage({
                 </div>
               </div>
             </div>
+
+            <CreatorShopShelf
+              products={monetization.shelfProducts}
+              creatorName={actorName}
+            />
+
+            {monetization.sponsoredPromo && (
+              <WatchSponsoredCard
+                promo={monetization.sponsoredPromo}
+                hostPostId={video.id}
+              />
+            )}
 
             <CommentThread
               postId={video.id}

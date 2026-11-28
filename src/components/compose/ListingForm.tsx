@@ -21,6 +21,8 @@ import { CreaturePicker } from "./CreaturePicker";
 import { GuaranteePicker, EMPTY_GUARANTEE, type GuaranteeChoice } from "./GuaranteePicker";
 import { GalleryPhotosEditor } from "@/components/listing/GalleryPhotosEditor";
 import { addListingPhotos } from "@/lib/listings/actions";
+import { importProductFromUrlAction } from "@/lib/brands/catalog-actions";
+import { ComposerAiAssist } from "@/components/ai/ComposerAiAssist";
 import { Button } from "@/components/ui/button";
 import { capture } from "@/lib/analytics";
 
@@ -101,6 +103,9 @@ export function ListingForm(props: ListingFormProps) {
   const [merchantName, setMerchantName] = useState("");
   const [externalSku, setExternalSku] = useState("");
   const [externalUrl, setExternalUrl] = useState("");
+  const [autofillUrl, setAutofillUrl] = useState("");
+  const [autofillBusy, setAutofillBusy] = useState(false);
+  const [autofillNote, setAutofillNote] = useState<string | null>(null);
   const [stockQuantity, setStockQuantity] = useState("");
   const [shippingFee, setShippingFee] = useState("");
   const [saleMode, setSaleMode] = useState<"direct_checkout" | "contract_escrow">("direct_checkout");
@@ -131,6 +136,30 @@ export function ListingForm(props: ListingFormProps) {
     hasValidPrice && !isNaN(parsedDeposit) && parsedDeposit > 0 && parsedDeposit <= 25;
   const depositAmount = hasDeposit ? (parsedPrice * parsedDeposit) / 100 : 0;
   const remainingBalance = hasDeposit ? parsedPrice - depositAmount : 0;
+
+  async function handleProductAutofill() {
+    if (!autofillUrl.trim()) return;
+    setAutofillBusy(true);
+    setAutofillNote(null);
+    setErr(null);
+    const res = await importProductFromUrlAction(autofillUrl.trim());
+    setAutofillBusy(false);
+    if (!res.ok) {
+      setErr(res.error);
+      return;
+    }
+    const p = res.product;
+    setSellerSource("merchant");
+    setTitle(p.title);
+    if (p.priceCents !== null) setPrice((p.priceCents / 100).toFixed(2));
+    if (p.description) setDescription(p.description);
+    if (p.mediaUrl) setMediaUrl(p.mediaUrl);
+    if (p.category) setCategory(p.category);
+    if (p.brandName) setMerchantName(p.brandName);
+    if (p.sku) setExternalSku(p.sku);
+    setExternalUrl(p.externalUrl);
+    setAutofillNote("Autofilled supply details from external product URL. Review fields before publishing.");
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -335,6 +364,13 @@ export function ListingForm(props: ListingFormProps) {
               onChange={(e) => setDescription(e.target.value)}
               data-testid="listing-description"
             />
+            <ComposerAiAssist
+              mode="listing"
+              draft={description}
+              title={title}
+              category={category}
+              onApply={(suggestion) => setDescription(suggestion)}
+            />
           </div>
 
           {/* Species & Taxonomy Classification */}
@@ -499,26 +535,59 @@ export function ListingForm(props: ListingFormProps) {
           </div>
 
           {sellerSource === "merchant" && (
-            <div className="grid gap-2 pt-1 sm:grid-cols-2">
-              <input
-                className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm"
-                placeholder="Merchant / Storefront name (optional)"
-                value={merchantName}
-                onChange={(e) => setMerchantName(e.target.value)}
-              />
-              <input
-                className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm"
-                placeholder="Product SKU / Barcode"
-                value={externalSku}
-                onChange={(e) => setExternalSku(e.target.value)}
-              />
-              <input
-                className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm sm:col-span-2"
-                placeholder="External Catalog / Purchase URL (optional)"
-                type="url"
-                value={externalUrl}
-                onChange={(e) => setExternalUrl(e.target.value)}
-              />
+            <div className="space-y-2 pt-1">
+              <div
+                className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/25 p-2.5 sm:flex-row sm:items-center"
+                data-testid="product-url-autofill"
+              >
+                <input
+                  type="url"
+                  value={autofillUrl}
+                  onChange={(e) => setAutofillUrl(e.target.value)}
+                  placeholder="Paste product or affiliate URL (https://...) to autofill"
+                  data-testid="product-url-autofill-input"
+                  className="min-h-9 flex-1 rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={autofillBusy || !autofillUrl.trim()}
+                  onClick={handleProductAutofill}
+                  data-testid="autofill-product-url-btn"
+                >
+                  {autofillBusy ? "Importing..." : "Autofill Product"}
+                </Button>
+              </div>
+              {autofillNote && (
+                <p className="text-micro text-brand-spine">{autofillNote}</p>
+              )}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input
+                  className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm"
+                  placeholder="Merchant / Storefront name (optional)"
+                  value={merchantName}
+                  onChange={(e) => setMerchantName(e.target.value)}
+                />
+                <input
+                  className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm"
+                  placeholder="Product SKU / Barcode"
+                  value={externalSku}
+                  onChange={(e) => setExternalSku(e.target.value)}
+                />
+                <input
+                  className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm sm:col-span-2"
+                  placeholder="External Catalog / Purchase URL (optional)"
+                  type="url"
+                  value={externalUrl}
+                  onChange={(e) => setExternalUrl(e.target.value)}
+                />
+              </div>
+              {externalUrl.trim() && (
+                <p className="rounded-lg border border-border/60 bg-background/70 px-2.5 py-1.5 text-micro text-muted-foreground">
+                  FTC Disclosure: External or partner purchase links must accurately reflect availability and disclose partner/affiliate relationships.
+                </p>
+              )}
             </div>
           )}
 

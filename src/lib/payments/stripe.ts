@@ -178,6 +178,84 @@ export async function createTransfer(input: {
   return post<StripeTransfer>("/transfers", body, `payout_${input.payoutId}`);
 }
 
+export type StripeCheckoutSession = {
+  id: string;
+  url: string;
+  payment_intent?: string | null;
+  subscription?: string | null;
+};
+
+/**
+ * Create a Stripe Hosted Checkout Session (one-time payment or subscription).
+ *
+ * Amounts always originate from Postgres (`order_payment_amount`, promo tiers,
+ * `creator_tips`, or `subscription_tiers`) — never from client form inputs.
+ * Metadata is forwarded onto `payment_intent_data` or `subscription_data` so
+ * subsequent Stripe webhook events (`payment_intent.succeeded`,
+ * `customer.subscription.deleted`, etc.) carry canonical attribution.
+ */
+export async function createCheckoutSession(input: {
+  mode: "payment" | "subscription";
+  amountCents?: number;
+  currency?: string;
+  productName: string;
+  productDescription?: string;
+  priceId?: string | null;
+  recurringInterval?: "month" | "year";
+  successUrl: string;
+  cancelUrl: string;
+  metadata: Record<string, string>;
+  transferGroup?: string | null;
+  onBehalfOfAccountId?: string | null;
+  customerEmail?: string | null;
+  clientReferenceId?: string | null;
+  idempotencyKey?: string;
+}): Promise<ConnectResult<StripeCheckoutSession>> {
+  const body = new URLSearchParams({
+    mode: input.mode,
+    success_url: input.successUrl,
+    cancel_url: input.cancelUrl,
+    "line_items[0][quantity]": "1",
+  });
+
+  if (input.priceId) {
+    body.set("line_items[0][price]", input.priceId);
+  } else {
+    body.set("line_items[0][price_data][currency]", (input.currency ?? "usd").toLowerCase());
+    body.set("line_items[0][price_data][unit_amount]", String(Math.round(input.amountCents ?? 0)));
+    body.set("line_items[0][price_data][product_data][name]", input.productName);
+    if (input.productDescription) {
+      body.set("line_items[0][price_data][product_data][description]", input.productDescription);
+    }
+    if (input.mode === "subscription") {
+      body.set("line_items[0][price_data][recurring][interval]", input.recurringInterval ?? "month");
+    }
+  }
+
+  for (const [key, value] of Object.entries(input.metadata)) {
+    body.set(`metadata[${key}]`, value);
+    if (input.mode === "payment") {
+      body.set(`payment_intent_data[metadata][${key}]`, value);
+    } else {
+      body.set(`subscription_data[metadata][${key}]`, value);
+    }
+  }
+
+  if (input.mode === "payment") {
+    if (input.transferGroup) {
+      body.set("payment_intent_data[transfer_group]", input.transferGroup);
+    }
+    if (input.onBehalfOfAccountId) {
+      body.set("payment_intent_data[on_behalf_of]", input.onBehalfOfAccountId);
+    }
+  }
+
+  if (input.customerEmail) body.set("customer_email", input.customerEmail);
+  if (input.clientReferenceId) body.set("client_reference_id", input.clientReferenceId);
+
+  return post<StripeCheckoutSession>("/checkout/sessions", body, input.idempotencyKey);
+}
+
 export type StripeRefund = { id: string; amount: number; status: string };
 
 /**

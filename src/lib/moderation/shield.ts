@@ -17,8 +17,11 @@ export type ShieldVerdict = {
   reason?: "off_platform_payment" | "welfare_violation" | "phishing";
   warningMessage?: string;
   confidence: number;
-  source: "heuristic" | "jev_ai";
+  source: "heuristic" | "jev_ai" | "gemini_ai";
 };
+
+const OBFUSCATED_PAYMENT_CUES =
+  /\b(pay|send|deposit|cash|zelle|venmo|app|transfer|dm|text\s+me|wire|crypto|paypal)\b/i;
 
 // Patterns targeting off-platform payment evasion in animal marketplaces
 const OFF_PLATFORM_PATTERNS: { regex: RegExp; label: string }[] = [
@@ -146,6 +149,63 @@ export async function screenMessage(text: string): Promise<ShieldVerdict> {
       }
     } catch {
       // Timeout or network error: fail-open to preserve chat uptime
+    }
+  }
+
+  // 3. Optional fast fail-open Gemini obfuscation classifier when heuristic regexes passed
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (geminiKey && OBFUSCATED_PAYMENT_CUES.test(text)) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  {
+                    text: `Reply ONLY JSON {"flag":"none"|"off_platform_payment"|"welfare_violation"}. Does this message attempt obfuscated off-platform payment evasion (e.g. coded Venmo/CashApp/Zelle handles) or underage animal welfare harm?\nMessage: ${text.slice(0, 500)}`,
+                  },
+                ],
+              },
+            ],
+            generationConfig: { maxOutputTokens: 32, temperature: 0 },
+          }),
+          signal: AbortSignal.timeout(340),
+        },
+      );
+      if (res.ok) {
+        const json = (await res.json()) as {
+          candidates?: { content?: { parts?: { text?: string }[] } }[];
+        };
+        const raw = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+        const parsed = JSON.parse(raw.replace(/```json|```/gi, "").trim()) as {
+          flag?: string;
+        };
+        if (parsed.flag === "off_platform_payment") {
+          return {
+            allowed: false,
+            reason: "off_platform_payment",
+            warningMessage: WARNING_PAYMENT,
+            confidence: 0.85,
+            source: "gemini_ai",
+          };
+        }
+        if (parsed.flag === "welfare_violation") {
+          return {
+            allowed: false,
+            reason: "welfare_violation",
+            warningMessage: WARNING_WELFARE,
+            confidence: 0.85,
+            source: "gemini_ai",
+          };
+        }
+      }
+    } catch {
+      // Strict <350ms fail-open timeout preserves messaging availability
     }
   }
 

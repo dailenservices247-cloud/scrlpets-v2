@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { createTransfer, isStripeConfigured } from "./stripe";
 
 /**
  * One handler for every Stripe event this platform cares about, so there is one
@@ -44,9 +45,13 @@ type StripeEvent = {
   data: {
     object: {
       id: string;
+      mode?: string;
       amount_received?: number;
       amount?: number;
       payment_intent?: string | { id?: string } | null;
+      subscription?: string | { id?: string } | null;
+      client_reference_id?: string | null;
+      current_period_end?: number;
       reason?: string | null;
       metadata?: Record<string, string>;
       charges_enabled?: boolean;
@@ -96,11 +101,80 @@ export async function handleStripeWebhook(
 
   // ---------------------------------------------------------------- payments
   if (event.type === "payment_intent.succeeded") {
-    const orderId = object.metadata?.order_id;
-    const kind = object.metadata?.payment_kind;
     // Stripe reports what it actually captured. Trusting a metadata amount would
     // let a crafted intent book more than was paid.
     const amount = object.amount_received ?? object.amount;
+    const promoId = object.metadata?.promo_id;
+    const tipId = object.metadata?.tip_id;
+
+    if (promoId) {
+      if (!amount) return { status: 200, body: { received: true, ignored: "missing_metadata" } };
+      const { error } = await supabase.rpc("activate_paid_promo_campaign", {
+        target_promo: promoId,
+        payment_intent_id: object.id,
+        paid_cents: amount,
+      });
+      if (error) return { status: 500, body: { error: "promo_activation_failed" } };
+      return { status: 200, body: { received: true } };
+    }
+
+    if (tipId) {
+      if (!amount) return { status: 200, body: { received: true, ignored: "missing_metadata" } };
+      const { error } = await supabase.rpc("record_creator_tip_payment", {
+        target_tip: tipId,
+        payment_intent_id: object.id,
+        paid_cents: amount,
+      });
+      if (error) return { status: 500, body: { error: "tip_payment_write_failed" } };
+
+      if (typeof supabase.from === "function" && isStripeConfigured()) {
+        const { data: tipRow } = await supabase
+          .from("creator_tips")
+          .select("id,recipient_id,creator_net_cents,currency,status,stripe_transfer_id")
+          .eq("id", tipId)
+          .maybeSingle();
+
+        const tip = tipRow as {
+          id: string;
+          recipient_id: string;
+          creator_net_cents: number;
+          currency: string | null;
+          status: string;
+          stripe_transfer_id: string | null;
+        } | null;
+
+        if (tip && tip.status === "succeeded" && !tip.stripe_transfer_id && tip.creator_net_cents > 0) {
+          const { data: payoutRow } = await supabase
+            .from("seller_payout_accounts")
+            .select("stripe_account_id,payouts_enabled")
+            .eq("profile_id", tip.recipient_id)
+            .maybeSingle();
+
+          const payout = payoutRow as { stripe_account_id: string; payouts_enabled: boolean } | null;
+          if (payout?.payouts_enabled && payout?.stripe_account_id) {
+            const xfer = await createTransfer({
+              amountCents: tip.creator_net_cents,
+              currency: tip.currency ?? "usd",
+              destinationAccountId: payout.stripe_account_id,
+              orderId: `tip_${tip.id}`,
+              payoutId: tip.id,
+              leg: "creator_tip",
+            });
+            if (xfer.ok) {
+              await supabase
+                .from("creator_tips")
+                .update({ status: "transferred", stripe_transfer_id: xfer.data.id })
+                .eq("id", tip.id);
+            }
+          }
+        }
+      }
+
+      return { status: 200, body: { received: true } };
+    }
+
+    const orderId = object.metadata?.order_id;
+    const kind = object.metadata?.payment_kind;
     if (!orderId || !kind || !amount) return { status: 200, body: { received: true, ignored: "missing_metadata" } };
 
     const { error } = await supabase.rpc("record_order_payment", {
@@ -173,6 +247,48 @@ export async function handleStripeWebhook(
       new_status: identityStatus,
     });
     if (error) return { status: 500, body: { error: "write_failed" } };
+    return { status: 200, body: { received: true } };
+  }
+
+  // ------------------------------------------------------------- subscriptions
+  if (event.type === "checkout.session.completed") {
+    const subscriptionId =
+      typeof object.subscription === "string"
+        ? object.subscription
+        : (object.subscription?.id ?? null);
+    const profileId = object.metadata?.profile_id ?? object.client_reference_id;
+    const tierKey = object.metadata?.tier_key;
+
+    if ((object.mode === "subscription" || subscriptionId) && profileId && tierKey && subscriptionId) {
+      const periodEnd =
+        typeof object.current_period_end === "number" && object.current_period_end > 0
+          ? new Date(object.current_period_end * 1000).toISOString()
+          : null;
+      const { error } = await supabase.rpc("activate_paid_subscription", {
+        target_profile: profileId,
+        target_tier: tierKey,
+        stripe_sub_id: subscriptionId,
+        period_end: periodEnd,
+      });
+      if (error) return { status: 500, body: { error: "subscription_activation_failed" } };
+    }
+    return { status: 200, body: { received: true } };
+  }
+
+  if (event.type === "customer.subscription.deleted") {
+    const subscriptionId =
+      object.id.startsWith("sub_")
+        ? object.id
+        : typeof object.subscription === "string"
+          ? object.subscription
+          : (object.subscription?.id ?? null);
+    if (!subscriptionId) {
+      return { status: 200, body: { received: true, ignored: "missing_subscription_id" } };
+    }
+    const { error } = await supabase.rpc("cancel_stripe_subscription", {
+      stripe_sub_id: subscriptionId,
+    });
+    if (error) return { status: 500, body: { error: "subscription_cancel_failed" } };
     return { status: 200, body: { received: true } };
   }
 

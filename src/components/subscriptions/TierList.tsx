@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { subscribeToTier } from "@/lib/subscriptions/actions";
+import { startSubscriptionCheckout, subscribeToTier } from "@/lib/subscriptions/actions";
 import { formatPrice } from "@/lib/shop/format";
 import type { SubscriptionTier } from "@/lib/subscriptions/queries";
 
@@ -32,6 +32,26 @@ export function TierList({
   async function subscribe(tier: SubscriptionTier) {
     setBusy(tier.key);
     setError(null);
+
+    if (tier.monthlyPriceCents > 0) {
+      const checkout = await startSubscriptionCheckout(tier.key);
+      setBusy(null);
+      if (!checkout.ok) {
+        setError(
+          checkout.error.includes("subscriptions_disabled")
+            ? t("notEnabled")
+            : checkout.error.includes("not_configured")
+              ? "Card checkout is not configured in this environment yet."
+              : checkout.error.includes("tier_not_available")
+                ? t("tierNotAvailable")
+                : checkout.error,
+        );
+        return;
+      }
+      window.location.assign(checkout.checkoutUrl);
+      return;
+    }
+
     const result = await subscribeToTier(tier.key);
     setBusy(null);
     if (!result.ok) {
@@ -79,7 +99,7 @@ export function TierList({
               onClick={() => subscribe(tier)}
               disabled={busy === tier.key}
               data-testid={`tier-subscribe-${tier.key}`}
-              className="mt-3 min-h-11 w-full rounded-xl bg-secondary/25 px-4 text-sm font-medium text-secondary-foreground disabled:opacity-50"
+              className="mt-3 min-h-11 w-full rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
             >
               {t("choosePlan")}
             </button>

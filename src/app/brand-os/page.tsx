@@ -46,12 +46,15 @@ import { CatalogImportPanel } from "@/components/brand/CatalogImportPanel";
 import { LittersManagerPanel } from "@/components/brand/LittersManagerPanel";
 import { BrandOrdersPanel } from "@/components/brand/BrandOrdersPanel";
 import { PromotionsManagerPanel } from "@/components/brand/PromotionsManagerPanel";
+import { CreatorMonetizationPanel } from "@/components/watch/CreatorMonetizationPanel";
 import { getBrandKit, getBrandGallery } from "@/lib/brand-kit/queries";
 import { listMyServices } from "@/lib/services/queries";
 import { listMyServiceBookings } from "@/lib/services/booking-queries";
 import { listMyLitters } from "@/lib/litters/queries";
-import { getMyOrders } from "@/lib/orders/queries";
+import { getMyOrders, isPaymentsEnabled } from "@/lib/orders/queries";
+import { isStripeConfigured } from "@/lib/payments/stripe";
 import { listMyPromos } from "@/lib/promotions/queries";
+import { getCreatorMonetizationSummary } from "@/lib/watch/monetization-queries";
 import { BRAND_TYPE_OPTIONS, canManageBrandContent } from "@/lib/brands/types";
 import { getBrandCapabilities, getHubSummary } from "@/lib/hub/queries";
 import { hasCapability } from "@/lib/hub/capabilities";
@@ -264,21 +267,35 @@ export default async function BrandOSPage({
 
   // R16: the operating modules are scoped to the OPERATOR, not the brand —
   // animals belong to a profile. A solo breeder with no brand still needs them.
-  const [roster, sellerListings, myServices, myBookings, myLitters, myOrders, myPromos, hubSummary] =
-    await Promise.all([
-      getRoster(user.id),
-      getSellerListings(user.id),
-      listMyServices(user.id),
-      listMyServiceBookings(user.id),
-      listMyLitters(user.id),
-      getMyOrders(),
-      listMyPromos(user.id),
-      getHubSummary(user.id),
-    ]);
-  // Brand attach on a new service needs manager rights (RLS is_brand_manager).
   const attachableBrands = brands
     .filter((b) => canManageBrandContent(b.role))
     .map((b) => ({ id: b.id, name: b.name }));
+  const managedBrandIds = attachableBrands.map((b) => b.id);
+
+  const [
+    roster,
+    sellerListings,
+    myServices,
+    myBookings,
+    myLitters,
+    myOrders,
+    myPromos,
+    hubSummary,
+    monetizationSummary,
+    paymentsEnabled,
+  ] = await Promise.all([
+    getRoster(user.id),
+    getSellerListings(user.id),
+    listMyServices(user.id),
+    listMyServiceBookings(user.id),
+    listMyLitters(user.id),
+    getMyOrders(),
+    listMyPromos(user.id, managedBrandIds),
+    getHubSummary(user.id),
+    getCreatorMonetizationSummary(user.id),
+    isPaymentsEnabled(),
+  ]);
+  const stripeConfigured = isStripeConfigured();
   const [readiness, stats] = await Promise.all([
     getReadiness(user.id, roster, sellerListings),
     getBreederStats(user.id, roster, sellerListings),
@@ -418,6 +435,8 @@ export default async function BrandOSPage({
           creatures={soloCreatures}
           showGoLiveComposer
         />
+
+        <CreatorMonetizationPanel summary={monetizationSummary} />
 
         <section className="px-3 py-3">
           <ReadinessPanel steps={readiness} />
@@ -585,13 +604,16 @@ export default async function BrandOSPage({
       )}
 
       {(activeTab === "all" || activeTab === "videos") && (
-        <StudioVideosSection
-          videos={brandMedia.videos}
-          streams={brandMedia.streams}
-          brandId={brand.id}
-          creatures={studioCreatures}
-          showGoLiveComposer={activeTab === "videos"}
-        />
+        <>
+          <StudioVideosSection
+            videos={brandMedia.videos}
+            streams={brandMedia.streams}
+            brandId={brand.id}
+            creatures={studioCreatures}
+            showGoLiveComposer={activeTab === "videos"}
+          />
+          <CreatorMonetizationPanel summary={monetizationSummary} />
+        </>
       )}
 
       {(activeTab === "all" || activeTab === "litters") && canBreeding && (
@@ -639,7 +661,13 @@ export default async function BrandOSPage({
 
       {(activeTab === "all" || activeTab === "promotions") && (
         <section className="px-3 py-3">
-          <PromotionsManagerPanel promos={myPromos} brands={attachableBrands} userId={user.id} />
+          <PromotionsManagerPanel
+            promos={myPromos}
+            brands={attachableBrands}
+            userId={user.id}
+            paymentsEnabled={paymentsEnabled}
+            stripeConfigured={stripeConfigured}
+          />
         </section>
       )}
 

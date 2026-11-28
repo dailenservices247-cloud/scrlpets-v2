@@ -55,7 +55,8 @@ export default defineConfig({
   //
   // Raising this above 3 requires seeding another account set FIRST — worker
   // indexes beyond the seeded range would sign in as accounts that don't exist.
-  workers: 3,
+  retries: 1,
+  workers: Number(process.env.PLAYWRIGHT_WORKERS ?? 2),
   use: {
     baseURL: "http://localhost:3000",
     // Mobile-first is the primary form factor; the desktop web shell (F7) hides

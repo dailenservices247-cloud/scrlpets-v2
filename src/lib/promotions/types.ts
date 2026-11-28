@@ -1,3 +1,7 @@
+export type PromoStatus = "draft" | "pending_payment" | "active" | "paused" | "expired";
+export type PromoPlacement = "feed" | "watch" | "both";
+export type PromoTierKey = "starter" | "growth" | "pro" | "elite";
+
 export type SponsoredCampaignData = {
   headline?: string;
   category?: string;
@@ -7,6 +11,8 @@ export type SponsoredCampaignData = {
   actionLinkText?: string;
   budgetCents?: number;
   durationDays?: number;
+  tier?: PromoTierKey;
+  placement?: PromoPlacement;
 };
 
 export type ParsedSponsoredAd = {
@@ -16,6 +22,24 @@ export type ParsedSponsoredAd = {
   ctaText: string;
   destinationUrl: string;
   actionLinkText: string;
+};
+
+export type MyPromoCampaign = {
+  id: string;
+  authorId: string;
+  brandId: string | null;
+  mediaUrl: string | null;
+  createdAt: string;
+  ad: ParsedSponsoredAd;
+  budgetCents: number;
+  durationDays: number;
+  tier: PromoTierKey;
+  placement: PromoPlacement;
+  status: PromoStatus;
+  impressionsCount: number;
+  clicksCount: number;
+  endsAt: string | null;
+  stripePaymentIntentId: string | null;
 };
 
 export function parseSponsoredContent(raw: string | null, fallbackId: string): ParsedSponsoredAd {

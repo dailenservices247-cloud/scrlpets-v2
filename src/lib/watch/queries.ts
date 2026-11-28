@@ -25,6 +25,7 @@ export type WatchVideoItem = {
   externalVideoUrl: string | null;
   thumbnailUrl: string | null;
   durationSeconds: number | null;
+  viewCount: number;
   createdAt: string;
   updatedAt: string;
   pinnedAt: string | null;
@@ -141,6 +142,7 @@ type RawPostRow = {
   external_video_url?: string | null;
   thumbnail_url?: string | null;
   duration_seconds?: number | null;
+  view_count?: number | null;
   created_at: string;
   updated_at: string;
   pinned_at?: string | null;
@@ -177,7 +179,7 @@ type RawLiveStreamRow = {
 };
 
 const POST_SELECT_EXTENDED =
-  "id, content_type, body, media_url, media_provider, external_video_url, thumbnail_url, duration_seconds, created_at, updated_at, pinned_at, comments_enabled, posting_as_type, author_id, brand_id, tagged_creature_id, group_id, profiles!posts_author_id_fkey(id,username,display_name,avatar_url), brands(id,name,slug,avatar_url), creatures!posts_tagged_creature_id_fkey(id,name,slug,species,avatar_url), groups(id,slug,name)";
+  "id, content_type, body, media_url, media_provider, external_video_url, thumbnail_url, duration_seconds, view_count, created_at, updated_at, pinned_at, comments_enabled, posting_as_type, author_id, brand_id, tagged_creature_id, group_id, profiles!posts_author_id_fkey(id,username,display_name,avatar_url), brands(id,name,slug,avatar_url), creatures!posts_tagged_creature_id_fkey(id,name,slug,species,avatar_url), groups(id,slug,name)";
 
 const POST_SELECT_LEGACY =
   "id, content_type, body, media_url, created_at, updated_at, pinned_at, comments_enabled, posting_as_type, author_id, brand_id, tagged_creature_id, group_id, profiles!posts_author_id_fkey(id,username,display_name,avatar_url), brands(id,name,slug,avatar_url), creatures!posts_tagged_creature_id_fkey(id,name,slug,species,avatar_url), groups(id,slug,name)";
@@ -222,6 +224,7 @@ function mapPostRowToWatchVideo(
     externalVideoUrl: row.external_video_url ?? null,
     thumbnailUrl: row.thumbnail_url ?? null,
     durationSeconds: row.duration_seconds ?? null,
+    viewCount: Number(row.view_count ?? 0),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     pinnedAt: row.pinned_at ?? null,

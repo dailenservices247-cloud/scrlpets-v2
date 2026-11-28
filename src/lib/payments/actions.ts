@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth/session";
 import {
   createAccountLink,
+  createCheckoutSession,
   createConnectAccount,
   createLoginLink,
   createPaymentIntent,
@@ -181,4 +182,83 @@ export async function startOrderPayment(
   // could book its own payment is the hole the whole state machine exists to
   // close.
   return { ok: true, clientSecret: intent.data.client_secret, amountCents };
+}
+
+export type CheckoutStartResult =
+  | { ok: true; checkoutUrl: string; sessionId: string; amountCents: number }
+  | { ok: false; error: string };
+
+/**
+ * Start a Stripe Hosted Checkout Session for an order deposit, balance, or full
+ * Held Payment. All totals and seller Connect eligibility come from Postgres.
+ */
+export async function startOrderCheckoutSession(
+  orderId: string,
+  kind: "deposit" | "balance" | "full",
+): Promise<CheckoutStartResult> {
+  const user = await getSessionUser();
+  if (!user) return { ok: false, error: "auth_required" };
+  if (!isStripeConfigured()) return { ok: false, error: "not_configured" };
+
+  const supabase = await createClient();
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
+  const { data: amount, error: amountError } = await supabase.rpc("order_payment_amount", {
+    target_order: orderId,
+    payment_kind: kind,
+  });
+  if (amountError) return { ok: false, error: amountError.message };
+
+  const amountCents = Number(amount);
+  if (!Number.isFinite(amountCents) || amountCents <= 0) {
+    return { ok: false, error: "nothing_left_to_pay" };
+  }
+
+  const [{ data: orderRow }, { data: sellerAccount }] = await Promise.all([
+    supabase
+      .from("orders")
+      .select("title_snapshot,currency")
+      .eq("id", orderId)
+      .maybeSingle(),
+    supabase.rpc("order_seller_stripe_account", {
+      target_order: orderId,
+    }),
+  ]);
+
+  const orderMeta = orderRow as { title_snapshot: string | null; currency: string | null } | null;
+  const currency = orderMeta?.currency ?? "usd";
+  const productName = orderMeta?.title_snapshot ?? "Scrlpets Held-Payment Order";
+  const productDescription =
+    kind === "deposit"
+      ? "Stage 1 Held Deposit (Buyer Protection)"
+      : kind === "balance"
+        ? "Stage 2 Remaining Balance (Buyer Protection)"
+        : "Held Payment (Buyer Protection)";
+
+  const session = await createCheckoutSession({
+    mode: "payment",
+    amountCents,
+    currency,
+    productName,
+    productDescription,
+    successUrl: `${base}/orders/${orderId}?payment=success&session_id={CHECKOUT_SESSION_ID}`,
+    cancelUrl: `${base}/orders/${orderId}?payment=cancelled`,
+    transferGroup: orderId,
+    onBehalfOfAccountId: (sellerAccount as string | null) ?? null,
+    customerEmail: user.email ?? null,
+    clientReferenceId: orderId,
+    metadata: {
+      order_id: orderId,
+      payment_kind: kind,
+      buyer_id: user.id,
+    },
+  });
+  if (!session.ok) return { ok: false, error: session.reason };
+
+  return {
+    ok: true,
+    checkoutUrl: session.data.url,
+    sessionId: session.data.id,
+    amountCents,
+  };
 }
