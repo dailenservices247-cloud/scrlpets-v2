@@ -2,6 +2,7 @@ import { ExternalLink, Globe } from "lucide-react";
 import type { FeedItem } from "@/lib/feed/types";
 import type { PostSocialContext } from "@/lib/social/reactions";
 import { parseSponsoredContent } from "@/lib/promotions/types";
+import { sanitizeDestinationUrl } from "@/lib/security/safe-destination-url";
 import { ShareButton } from "@/components/share/ShareButton";
 import { FormattedBody } from "../FormattedBody";
 import { FeedCardShell } from "../FeedCardShell";
@@ -19,7 +20,8 @@ export function PromoTile({
   signedIn?: boolean;
 }) {
   const ad = parseSponsoredContent(item.title, item.id);
-  const isExternal = ad.destinationUrl.startsWith("http://") || ad.destinationUrl.startsWith("https://");
+  const safeHref = sanitizeDestinationUrl(ad.destinationUrl, "/market");
+  const isExternal = safeHref.startsWith("http://") || safeHref.startsWith("https://");
 
   return (
     <FeedCardShell item={item} canManage={canManage} register="editorial" className="overflow-hidden">
@@ -35,7 +37,7 @@ export function PromoTile({
           <div>
             <PromoClickLink
               promoId={item.id}
-              href={ad.destinationUrl}
+              href={safeHref}
               isExternal={isExternal}
               className="inline-block font-semibold text-brand-link hover:underline text-sm"
               testId="ad-action-link"
@@ -57,7 +59,7 @@ export function PromoTile({
         {/* Docked Facebook-Style Call-to-Action Card */}
         <PromoClickLink
           promoId={item.id}
-          href={ad.destinationUrl}
+          href={safeHref}
           isExternal={isExternal}
           className="flex items-center justify-between gap-3 border-t border-border/70 bg-card/95 px-4 py-3 transition hover:bg-muted/50"
           testId="tile-destination-promo"

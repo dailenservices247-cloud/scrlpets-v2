@@ -23,6 +23,7 @@ export function BreederBranch({ nextPath }: { nextPath: string }) {
   const [asked, setAsked] = useState(false);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   function skip() {
     capture(FUNNEL_EVENTS.breederBranchSkipped);
@@ -33,12 +34,17 @@ export function BreederBranch({ nextPath }: { nextPath: string }) {
   async function create() {
     if (!name.trim()) return; // The DB requires it; refuse before the round trip.
     setBusy(true);
+    setError(null);
     capture(FUNNEL_EVENTS.firstBrandCreated);
     const fd = new FormData();
     fd.set("name", name.trim());
     fd.set("brandType", "kennel");
     fd.set("next", nextPath);
-    await createBrand(fd);
+    const res = await createBrand(fd);
+    if (res && !res.ok) {
+      setBusy(false);
+      setError(res.error === "required" ? t("breederNameLabel") : res.error);
+    }
   }
 
   return (
@@ -80,6 +86,11 @@ export function BreederBranch({ nextPath }: { nextPath: string }) {
             onChange={(e) => setName(e.target.value)}
           />
           <p className="mt-2 text-xs text-muted-foreground">{t("breederNameHint")}</p>
+          {error && (
+            <p className="mt-2 text-xs text-destructive" role="alert" data-testid="breeder-error">
+              {error}
+            </p>
+          )}
           <Button
             className="mt-4 min-h-11 w-full"
             disabled={busy}

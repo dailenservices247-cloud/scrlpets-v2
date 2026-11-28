@@ -8,6 +8,10 @@ const ordersOr = vi.fn();
 const ordersIn = vi.fn();
 const ordersLimit = vi.fn();
 
+const bookingsOr = vi.fn();
+const bookingsIn = vi.fn();
+const bookingsLimit = vi.fn();
+
 const deletionInsert = vi.fn();
 const userProfileUpdate = vi.fn();
 const userProfileEq = vi.fn();
@@ -16,6 +20,10 @@ const serviceProfileUpdate = vi.fn();
 const serviceProfileEq = vi.fn();
 const serviceDeletionUpdate = vi.fn();
 const serviceDeletionEq = vi.fn();
+const serviceSocialDelete = vi.fn();
+const serviceMembershipDelete = vi.fn();
+const servicePostsUpdate = vi.fn();
+const serviceListingsUpdate = vi.fn();
 
 const createServiceClientSpy = vi.fn();
 
@@ -29,6 +37,17 @@ vi.mock("@/lib/supabase/server", () => ({
             or: ordersOr.mockImplementation(() => ({
               in: ordersIn.mockImplementation(() => ({
                 limit: ordersLimit,
+              })),
+            })),
+          }),
+        };
+      }
+      if (table === "service_bookings") {
+        return {
+          select: () => ({
+            or: bookingsOr.mockImplementation(() => ({
+              in: bookingsIn.mockImplementation(() => ({
+                limit: bookingsLimit,
               })),
             })),
           }),
@@ -62,6 +81,40 @@ vi.mock("@supabase/supabase-js", () => ({
             })),
           };
         }
+        if (table === "social_connections") {
+          return {
+            delete: () => ({
+              eq: serviceSocialDelete,
+            }),
+          };
+        }
+        if (table === "brand_memberships") {
+          return {
+            delete: () => ({
+              eq: () => ({
+                neq: serviceMembershipDelete,
+              }),
+            }),
+          };
+        }
+        if (table === "posts") {
+          return {
+            update: servicePostsUpdate.mockImplementation(() => ({
+              eq: () => ({
+                is: async () => ({ error: null }),
+              }),
+            })),
+          };
+        }
+        if (table === "listings") {
+          return {
+            update: serviceListingsUpdate.mockImplementation(() => ({
+              eq: () => ({
+                is: async () => ({ error: null }),
+              }),
+            })),
+          };
+        }
         if (table === "account_deletion_requests") {
           return {
             update: serviceDeletionUpdate.mockImplementation(() => ({
@@ -86,10 +139,13 @@ beforeEach(() => {
   getUser.mockResolvedValue({ data: { user: { id: USER_ID } } });
   signOut.mockResolvedValue({ error: null });
   ordersLimit.mockResolvedValue({ data: [], error: null });
+  bookingsLimit.mockResolvedValue({ data: [], error: null });
   deletionInsert.mockResolvedValue({ error: null });
   userProfileEq.mockResolvedValue({ error: null });
   serviceProfileEq.mockResolvedValue({ error: null });
   serviceDeletionEq.mockResolvedValue({ error: null });
+  serviceSocialDelete.mockResolvedValue({ error: null });
+  serviceMembershipDelete.mockResolvedValue({ error: null });
   deleteUser.mockResolvedValue({ data: { user: null }, error: null });
 });
 
@@ -103,6 +159,7 @@ describe("requestAccountDeletion (Apple Guideline 5.1.1(v))", () => {
       error: "auth_required",
     });
     expect(ordersOr).not.toHaveBeenCalled();
+    expect(bookingsOr).not.toHaveBeenCalled();
     expect(deletionInsert).not.toHaveBeenCalled();
     expect(deleteUser).not.toHaveBeenCalled();
   });
@@ -136,6 +193,23 @@ describe("requestAccountDeletion (Apple Guideline 5.1.1(v))", () => {
     expect(deleteUser).not.toHaveBeenCalled();
   });
 
+  it("blocks deletion when active service bookings exist", async () => {
+    bookingsLimit.mockResolvedValue({
+      data: [{ id: "bkg-1" }],
+      error: null,
+    });
+    const { requestAccountDeletion } = await import("@/lib/account/actions");
+
+    expect(await requestAccountDeletion()).toEqual({
+      ok: false,
+      error: "active_bookings_exist",
+    });
+    expect(bookingsOr).toHaveBeenCalledWith(`buyer_id.eq.${USER_ID},provider_id.eq.${USER_ID}`);
+    expect(bookingsIn).toHaveBeenCalledWith("status", ["requested", "accepted", "funds_held"]);
+    expect(deletionInsert).not.toHaveBeenCalled();
+    expect(deleteUser).not.toHaveBeenCalled();
+  });
+
   it("fails closed when the active-orders query errors", async () => {
     ordersLimit.mockResolvedValue({
       data: null,
@@ -151,7 +225,7 @@ describe("requestAccountDeletion (Apple Guideline 5.1.1(v))", () => {
     expect(deleteUser).not.toHaveBeenCalled();
   });
 
-  it("scrubs PII, deletes auth user via service role, and signs out when no open orders exist", async () => {
+  it("scrubs PII and location, cleans tokens/content, deletes auth user via service role, and signs out", async () => {
     const { requestAccountDeletion } = await import("@/lib/account/actions");
 
     expect(await requestAccountDeletion()).toEqual({
@@ -173,9 +247,19 @@ describe("requestAccountDeletion (Apple Guideline 5.1.1(v))", () => {
       avatar_url: null,
       cover_url: null,
       bio: null,
+      city: null,
+      state_code: null,
+      postal_code: null,
+      latitude: null,
+      longitude: null,
     });
+    expect(serviceSocialDelete).toHaveBeenCalledWith("profile_id", USER_ID);
+    expect(serviceMembershipDelete).toHaveBeenCalledWith("role", "owner");
     expect(serviceProfileEq).toHaveBeenCalledWith("id", USER_ID);
     expect(deleteUser).toHaveBeenCalledWith(USER_ID);
+    expect(serviceDeletionUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "completed", completed_at: expect.any(String) }),
+    );
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 
@@ -209,7 +293,7 @@ describe("requestAccountDeletion (Apple Guideline 5.1.1(v))", () => {
     expect(deleteUser).toHaveBeenNthCalledWith(1, USER_ID);
     expect(deleteUser).toHaveBeenNthCalledWith(2, USER_ID, true);
     expect(serviceDeletionUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "completed" }),
+      expect.objectContaining({ status: "completed", completed_at: expect.any(String) }),
     );
     expect(serviceDeletionEq).toHaveBeenCalledWith("profile_id", USER_ID);
     expect(signOut).toHaveBeenCalledTimes(1);
@@ -229,7 +313,7 @@ describe("requestAccountDeletion (Apple Guideline 5.1.1(v))", () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it("scrubs caller-writable PII and falls back to deletion_requested when service key is absent", async () => {
+  it("scrubs caller-writable PII and location, signs out, and falls back to deletion_requested when service key is absent", async () => {
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     const { requestAccountDeletion } = await import("@/lib/account/actions");
 
@@ -244,9 +328,14 @@ describe("requestAccountDeletion (Apple Guideline 5.1.1(v))", () => {
       avatar_url: null,
       cover_url: null,
       bio: null,
+      city: null,
+      state_code: null,
+      postal_code: null,
+      latitude: null,
+      longitude: null,
     });
     expect(userProfileEq).toHaveBeenCalledWith("id", USER_ID);
     expect(deleteUser).not.toHaveBeenCalled();
-    expect(signOut).not.toHaveBeenCalled();
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 });

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { startSubscriptionCheckout, subscribeToTier } from "@/lib/subscriptions/actions";
+import { openDigitalUpgradeCheckout } from "@/lib/mobile/capacitor-bridge";
 import { formatPrice } from "@/lib/shop/format";
 import type { SubscriptionTier } from "@/lib/subscriptions/queries";
 
@@ -48,7 +49,7 @@ export function TierList({
         );
         return;
       }
-      window.location.assign(checkout.checkoutUrl);
+      openDigitalUpgradeCheckout(checkout.checkoutUrl, "digital_subscription");
       return;
     }
 
@@ -67,17 +68,21 @@ export function TierList({
     router.refresh();
   }
 
+  function renderTierPrice(tier: SubscriptionTier): string {
+    if (tier.monthlyPriceCents === 0) return t("freePrice");
+    const formatted = formatPrice(tier.monthlyPriceCents, "usd");
+    if (tier.termMonths === 12) return `${formatted}/year`;
+    if (tier.termMonths === 6) return `${formatted} / 6 months`;
+    return t("perMonth", { amount: formatted });
+  }
+
   return (
     <div className="flex flex-col gap-3" data-testid="tier-list">
       {tiers.map((tier) => (
         <div key={tier.key} className="premium-panel rounded-2xl p-4" data-testid={`tier-${tier.key}`}>
           <div className="flex items-baseline justify-between gap-3">
             <p className="text-sm font-semibold">{tier.name}</p>
-            <span className="shrink-0 text-sm font-semibold">
-              {tier.monthlyPriceCents === 0
-                ? t("freePrice")
-                : t("perMonth", { amount: formatPrice(tier.monthlyPriceCents, "usd") })}
-            </span>
+            <span className="shrink-0 text-sm font-semibold">{renderTierPrice(tier)}</span>
           </div>
 
           <p className="mt-1 text-xs font-medium">

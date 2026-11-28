@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { ExternalLink, Globe } from "lucide-react";
 import { recordPromoInteractionAction } from "@/lib/promotions/actions";
+import { sanitizeDestinationUrl } from "@/lib/security/safe-destination-url";
 import type { WatchSponsoredPromo } from "@/lib/watch/monetization-types";
 
 const recordedImpressions = new Set<string>();
@@ -22,9 +23,10 @@ export function WatchSponsoredCard({
     void recordPromoInteractionAction(promo.id, "impression", hostPostId);
   }, [promo.id, hostPostId]);
 
+  const safeHref = sanitizeDestinationUrl(promo.destinationUrl, "/market");
   const isExternal =
-    promo.destinationUrl.startsWith("http://") ||
-    promo.destinationUrl.startsWith("https://");
+    safeHref.startsWith("http://") ||
+    safeHref.startsWith("https://");
 
   return (
     <aside
@@ -42,7 +44,7 @@ export function WatchSponsoredCard({
       </div>
 
       <Link
-        href={promo.destinationUrl}
+        href={safeHref}
         target={isExternal ? "_blank" : undefined}
         rel={isExternal ? "noopener noreferrer" : undefined}
         onClick={() => {

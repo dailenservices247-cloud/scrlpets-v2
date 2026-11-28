@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth/session";
 import { isPaymentsEnabled } from "@/lib/orders/queries";
-import { createCheckoutSession, isStripeConfigured } from "@/lib/payments/stripe";
+import { isStripeConfigured, createCheckoutSession } from "@/lib/payments/stripe";
 import { screenMessage } from "@/lib/moderation/shield";
+import { isSafeDestinationUrl } from "@/lib/security/safe-destination-url";
 import {
   parseSponsoredContent,
   type PromoPlacement,
@@ -37,12 +38,8 @@ function validateCampaignInput(input: CampaignInput): string | null {
   if (!input.headline.trim()) return "Headline is required.";
   const dest = input.destinationUrl.trim();
   if (!dest) return "Destination link is required.";
-  if (
-    !dest.startsWith("/") &&
-    !dest.startsWith("https://") &&
-    !dest.startsWith("http://")
-  ) {
-    return "Destination URL must start with https:// or a relative / path.";
+  if (!isSafeDestinationUrl(dest)) {
+    return "Enter a valid https:// URL or internal /path.";
   }
   return null;
 }

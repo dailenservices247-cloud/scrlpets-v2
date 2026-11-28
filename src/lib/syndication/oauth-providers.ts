@@ -29,8 +29,8 @@ function getProviderConfig(platform: SocialOAuthPlatform): ProviderEnvConfig {
     return {
       platform,
       label: "YouTube (Google)",
-      clientId: process.env.GOOGLE_CLIENT_ID ?? null,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? null,
+      clientId: process.env.YOUTUBE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID ?? null,
+      clientSecret: process.env.YOUTUBE_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET ?? null,
       authorizeEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
       tokenEndpoint: "https://oauth2.googleapis.com/token",
       scopes: ["https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/youtube.upload"],
@@ -63,7 +63,10 @@ function getProviderConfig(platform: SocialOAuthPlatform): ProviderEnvConfig {
 
 export function getOAuthProviderAvailability(): Record<SocialOAuthPlatform, boolean> {
   return {
-    youtube: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+    youtube: Boolean(
+      (process.env.YOUTUBE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID) &&
+        (process.env.YOUTUBE_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET),
+    ),
     facebook: Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET),
     instagram: Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET),
     tiktok: Boolean(process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET),

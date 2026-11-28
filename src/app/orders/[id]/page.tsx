@@ -47,7 +47,7 @@ export default async function OrderPage({
   const { data } = await supabase
     .from("orders")
     .select(
-      "id,title_snapshot,status,fulfilment,buyer_id,seller_id,transporter_id,transport_payout_policy,transport_surcharge_cents,shipping_cents,currency,dispatched_at,picked_up_at,animal_returned_at,inspection_ends_at,inspection_hours,handover_at,listing_id,payout_frozen",
+      "id,title_snapshot,status,fulfilment,buyer_id,seller_id,transporter_id,transport_payout_policy,transport_surcharge_cents,shipping_cents,deposit_cents,currency,dispatched_at,picked_up_at,animal_returned_at,inspection_ends_at,inspection_hours,handover_at,listing_id,payout_frozen",
     )
     .eq("id", id)
     .maybeSingle();
@@ -63,6 +63,7 @@ export default async function OrderPage({
     transport_payout_policy: string | null;
     transport_surcharge_cents: number | null;
     shipping_cents: number | null;
+    deposit_cents: number | null;
     currency: string | null;
     dispatched_at: string | null;
     picked_up_at: string | null;
@@ -300,6 +301,7 @@ export default async function OrderPage({
             transporterId: order.transporter_id,
             pickedUpAt: order.picked_up_at,
             animalReturnedAt: order.animal_returned_at,
+            depositCents: order.deposit_cents,
           }}
           viewerId={user.id}
         />

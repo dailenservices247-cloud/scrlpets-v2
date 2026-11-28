@@ -1,3 +1,5 @@
+import { sanitizeDestinationUrl } from "@/lib/security/safe-destination-url";
+
 export type PromoStatus = "draft" | "pending_payment" | "active" | "paused" | "expired";
 export type PromoPlacement = "feed" | "watch" | "both";
 export type PromoTierKey = "starter" | "growth" | "pro" | "elite";
@@ -64,7 +66,9 @@ export function parseSponsoredContent(raw: string | null, fallbackId: string): P
         headline: parsed.headline || "Featured Announcement",
         category: (parsed.category || "SPONSORED").toUpperCase(),
         ctaText: parsed.ctaText || "Learn more",
-        destinationUrl: parsed.destinationUrl || fallbackUrl,
+        destinationUrl: parsed.destinationUrl
+          ? sanitizeDestinationUrl(parsed.destinationUrl, "/market")
+          : fallbackUrl,
         actionLinkText: parsed.actionLinkText || parsed.ctaText || "Sign up",
       };
     } catch {

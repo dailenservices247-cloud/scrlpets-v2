@@ -20,6 +20,7 @@ export type OrderView = {
   transporterId: string | null;
   pickedUpAt: string | null;
   animalReturnedAt: string | null;
+  depositCents?: number | null;
 };
 
 export type OrderActionKind =

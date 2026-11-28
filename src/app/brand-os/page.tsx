@@ -257,13 +257,20 @@ function StudioVideosSection({
 export default async function BrandOSPage({
   searchParams,
 }: {
-  searchParams: Promise<{ brand?: string; tab?: string }>;
+  searchParams: Promise<{ brand?: string; tab?: string; promo_paid?: string; promo_cancelled?: string }>;
 }) {
   const tHub = await getTranslations("hub");
   const user = (await getSessionUser())!; // middleware guarantees auth on /brand-os
   const brands = await getMyBrands(user.id);
-  const { brand: requestedBrandId, tab: rawTab } = await searchParams;
+  const {
+    brand: requestedBrandId,
+    tab: rawTab,
+    promo_paid: rawPromoPaid,
+    promo_cancelled: rawPromoCancelled,
+  } = await searchParams;
   const activeTab = rawTab || "all";
+  const promoPaid = rawPromoPaid === "1";
+  const promoCancelled = rawPromoCancelled === "1";
 
   // R16: the operating modules are scoped to the OPERATOR, not the brand —
   // animals belong to a profile. A solo breeder with no brand still needs them.
@@ -660,7 +667,21 @@ export default async function BrandOSPage({
       )}
 
       {(activeTab === "all" || activeTab === "promotions") && (
-        <section className="px-3 py-3">
+        <section className="px-3 py-3 space-y-3">
+          {(promoPaid || promoCancelled) && (
+            <div
+              data-testid="promo-checkout-banner"
+              className={
+                promoPaid
+                  ? "rounded-2xl border border-secondary/45 bg-secondary/20 px-4 py-3 text-xs text-brand-spine"
+                  : "rounded-2xl border border-amber-700/35 bg-amber-500/12 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/40 dark:text-amber-300"
+              }
+            >
+              {promoPaid
+                ? "Sponsored campaign payment completed. Your placement activates as soon as Stripe settles the webhook."
+                : "Sponsored campaign checkout was cancelled. Your draft remains saved below without charge."}
+            </div>
+          )}
           <PromotionsManagerPanel
             promos={myPromos}
             brands={attachableBrands}

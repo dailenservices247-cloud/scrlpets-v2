@@ -7,6 +7,8 @@ export type SubscriptionTier = {
   feeBps: number;
   description: string | null;
   enabled: boolean;
+  /** Billing cycle length in months (1 = monthly, 6 = 6-month term, 12 = annual). */
+  termMonths: number;
   /** How many separate pauses the plan permits. 0 means it does not pause. */
   pauseCountAllowed: number;
   /** Total months across all pauses. */
@@ -18,6 +20,7 @@ export type Subscription = {
   tierKey: string;
   status: string;
   currentPeriodEnd: string | null;
+  stripeSubscriptionId: string | null;
   /** Non-null while paused. */
   pausedAt: string | null;
   pausesUsed: number;
@@ -48,7 +51,7 @@ export async function getTiers(): Promise<SubscriptionTier[]> {
   const { data } = await supabase
     .from("subscription_tiers")
     .select(
-      "key,name,monthly_price_cents,fee_bps,description,enabled,pause_count_allowed,pause_months_allowed",
+      "key,name,monthly_price_cents,fee_bps,description,enabled,term_months,pause_count_allowed,pause_months_allowed",
     )
     .order("sort_order", { ascending: true });
   return ((data ?? []) as {
@@ -58,6 +61,7 @@ export async function getTiers(): Promise<SubscriptionTier[]> {
     fee_bps: number;
     description: string | null;
     enabled: boolean;
+    term_months: number | null;
     pause_count_allowed: number;
     pause_months_allowed: number;
   }[]).map((t) => ({
@@ -67,6 +71,7 @@ export async function getTiers(): Promise<SubscriptionTier[]> {
     feeBps: t.fee_bps,
     description: t.description,
     enabled: t.enabled,
+    termMonths: t.term_months ?? 1,
     pauseCountAllowed: t.pause_count_allowed,
     pauseMonthsAllowed: t.pause_months_allowed,
   }));
@@ -78,7 +83,7 @@ export async function getMySubscription(): Promise<Subscription | null> {
   const { data } = await supabase
     .from("subscriptions")
     .select(
-      "id,tier_key,status,current_period_end,paused_at,pauses_used,paused_months_used,created_at",
+      "id,tier_key,status,current_period_end,stripe_subscription_id,paused_at,pauses_used,paused_months_used,created_at",
     )
     .order("created_at", { ascending: false })
     .limit(1)
@@ -88,6 +93,7 @@ export async function getMySubscription(): Promise<Subscription | null> {
     tier_key: string;
     status: string;
     current_period_end: string | null;
+    stripe_subscription_id: string | null;
     paused_at: string | null;
     pauses_used: number;
     paused_months_used: number;
@@ -99,6 +105,7 @@ export async function getMySubscription(): Promise<Subscription | null> {
         tierKey: row.tier_key,
         status: row.status,
         currentPeriodEnd: row.current_period_end,
+        stripeSubscriptionId: row.stripe_subscription_id ?? null,
         pausedAt: row.paused_at,
         pausesUsed: row.pauses_used,
         pausedMonthsUsed: row.paused_months_used,

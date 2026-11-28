@@ -5,6 +5,7 @@ import {
   exchangeOAuthCode,
   isSocialOAuthPlatform,
 } from "@/lib/syndication/oauth-providers";
+import { verifySignedOAuthState } from "@/lib/syndication/oauth-state";
 
 export async function GET(
   request: NextRequest,
@@ -27,39 +28,54 @@ export async function GET(
   const errParam = request.nextUrl.searchParams.get("error");
   if (errParam) {
     return NextResponse.redirect(
-      `${base}/settings/connections?oauth_error=${encodeURIComponent(errParam)}&platform=${platform}`,
+      `${base}/settings/connections?oauth_error=${encodeURIComponent(errParam.slice(0, 64))}&platform=${platform}`,
     );
   }
 
   const code = request.nextUrl.searchParams.get("code");
-  const state = request.nextUrl.searchParams.get("state");
-  const expectedCookie = request.cookies.get("scrl_oauth_state")?.value;
+  const stateParam = request.nextUrl.searchParams.get("state");
+  const cookieValue = request.cookies.get("scrl_oauth_state")?.value;
 
-  if (!code || !state || expectedCookie !== `${platform}:${state}`) {
-    return NextResponse.redirect(
+  const verifiedState = code
+    ? verifySignedOAuthState({
+        cookieValue,
+        stateParam,
+        userId: user.id,
+        platform,
+      })
+    : null;
+
+  if (!code || !verifiedState) {
+    const failed = NextResponse.redirect(
       `${base}/settings/connections?oauth_error=invalid_oauth_state&platform=${platform}`,
     );
+    failed.cookies.delete("scrl_oauth_state");
+    return failed;
   }
 
   const redirectUri = `${base}/api/oauth/${platform}/callback`;
   const exchanged = await exchangeOAuthCode(platform, code, redirectUri);
   if (!exchanged.ok) {
-    return NextResponse.redirect(
-      `${base}/settings/connections?oauth_error=${encodeURIComponent(exchanged.error)}&platform=${platform}`,
+    const failed = NextResponse.redirect(
+      `${base}/settings/connections?oauth_error=token_exchange_failed&platform=${platform}`,
     );
+    failed.cookies.delete("scrl_oauth_state");
+    return failed;
   }
 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    return NextResponse.redirect(
+    const failed = NextResponse.redirect(
       `${base}/settings/connections?oauth_error=server_config_missing&platform=${platform}`,
     );
+    failed.cookies.delete("scrl_oauth_state");
+    return failed;
   }
 
   const admin = createServiceClient(process.env.NEXT_PUBLIC_SUPABASE_URL, serviceKey);
   const { error } = await admin.rpc("save_oauth_social_connection", {
     target_profile: user.id,
-    target_brand: null,
+    target_brand: verifiedState.brandId,
     target_platform: platform,
     handle: exchanged.token.handle,
     external_id: exchanged.token.externalAccountId,
@@ -69,7 +85,7 @@ export async function GET(
   });
 
   const redirectUrl = error
-    ? `${base}/settings/connections?oauth_error=${encodeURIComponent(error.message)}&platform=${platform}`
+    ? `${base}/settings/connections?oauth_error=save_failed&platform=${platform}`
     : `${base}/settings/connections?connected=${platform}`;
 
   const response = NextResponse.redirect(redirectUrl);

@@ -541,6 +541,27 @@ export function shouldRouteDigitalUpgradeToWeb(
 }
 
 /**
+ * Opens a digital-upgrade checkout/portal URL in the external system browser
+ * when running inside a native iOS/Android Capacitor shell (Apple 3.1.1), and
+ * navigates in the current tab on web or for physical commerce (3.1.3(e)).
+ */
+export function openDigitalUpgradeCheckout(
+  url: string,
+  category: CommerceBillingCategory,
+  platform: NativePlatform = nativePlatformName(),
+): "external_browser" | "same_tab" {
+  if (typeof window === "undefined") {
+    return "same_tab";
+  }
+  if (shouldRouteDigitalUpgradeToWeb(category, platform)) {
+    window.open(url, "_blank", "noopener,noreferrer");
+    return "external_browser";
+  }
+  window.location.assign(url);
+  return "same_tab";
+}
+
+/**
  * Extracts a safe internal app route from Universal Links, Android App Links,
  * or `scrlpets://` custom scheme URLs, rejecting foreign origins or script schemes.
  */

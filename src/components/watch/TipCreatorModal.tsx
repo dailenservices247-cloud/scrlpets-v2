@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { HeartHandshake, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { openDigitalUpgradeCheckout } from "@/lib/mobile/capacitor-bridge";
 import { startCreatorTipCheckoutAction } from "@/lib/watch/monetization-actions";
 import { cn } from "@/lib/utils";
 
@@ -62,7 +63,7 @@ export function TipCreatorModal({
         setError(res.error);
         return;
       }
-      window.location.assign(res.checkoutUrl);
+      openDigitalUpgradeCheckout(res.checkoutUrl, "creator_tip");
     });
   };
 

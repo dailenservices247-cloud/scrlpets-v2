@@ -62,16 +62,19 @@ export function ProgramReviewQueue({
           <p className="mt-1 text-xs text-muted-foreground">
             {p.issuingAuthority} · {p.credentialNumber}
           </p>
-          {p.publicUrl && (
-            <a
-              href={p.publicUrl}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="mt-1 block truncate text-xs text-brand-link underline"
-            >
-              {p.publicUrl}
-            </a>
-          )}
+          {p.publicUrl &&
+            (/^https?:\/\//i.test(p.publicUrl.trim()) ? (
+              <a
+                href={p.publicUrl.trim()}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="mt-1 block truncate text-xs text-brand-link underline"
+              >
+                {p.publicUrl}
+              </a>
+            ) : (
+              <p className="mt-1 truncate text-xs text-muted-foreground">{p.publicUrl}</p>
+            ))}
           <input
             value={notes[p.id] ?? ""}
             onChange={(e) => setNotes((n) => ({ ...n, [p.id]: e.target.value }))}

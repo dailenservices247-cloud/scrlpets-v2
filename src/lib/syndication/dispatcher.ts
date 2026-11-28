@@ -6,8 +6,9 @@
  * Make, Ayrshare, n8n, Buffer) or per-author stored webhooks in `social_connections`.
  */
 
+import { createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { assertSafeExternalUrl } from "@/lib/security/safe-external-fetch";
+import { safeExternalFetch } from "@/lib/security/safe-external-fetch";
 
 export type SyndicatedContentType = "post" | "reel" | "long_video" | "stream";
 
@@ -40,6 +41,7 @@ type DispatchTarget = {
 async function collectSavedWebhookTargets(
   authorId: string,
   brandId: string | null,
+  postId: string,
 ): Promise<{
   targets: DispatchTarget[];
   recordLog: ((entry: { platform: string; status: "sent" | "failed" | "skipped"; detail: string; url?: string | null }) => Promise<void>) | null;
@@ -77,7 +79,7 @@ async function collectSavedWebhookTargets(
   }) => {
     try {
       await admin.from("syndication_logs").insert({
-        post_id: null,
+        post_id: UUID_REGEX.test(postId) ? postId : null,
         author_id: authorId,
         platform: entry.platform,
         status: entry.status,
@@ -97,7 +99,11 @@ export async function dispatchSyndication(
 ): Promise<SyndicationResult> {
   const { postId, authorId, brandId = null, body, mediaUrl, contentType, platforms } = options;
 
-  const { targets: dbTargets, recordLog } = await collectSavedWebhookTargets(authorId, brandId);
+  const { targets: dbTargets, recordLog } = await collectSavedWebhookTargets(
+    authorId,
+    brandId,
+    postId,
+  );
   const explicitTarget =
     options.webhookUrl ||
     process.env.SYNDICATION_WEBHOOK_URL ||
@@ -147,69 +153,50 @@ export async function dispatchSyndication(
     },
   };
 
+  const payloadBody = JSON.stringify(payload);
+  const secret = process.env.SYNDICATION_SECRET?.trim();
+
   let anySuccess = false;
   let lastMessage = "";
 
   for (const target of allTargets) {
-    try {
-      assertSafeExternalUrl(target.webhookUrl);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Blocked unsafe webhook URL";
-      lastMessage = msg;
-      if (recordLog) {
-        await recordLog({ platform: target.platform, status: "skipped", detail: msg });
-      }
-      continue;
+    const signatureHeaders: Record<string, string> = {};
+    if (secret) {
+      const ts = Math.floor(Date.now() / 1000);
+      const digest = createHmac("sha256", secret)
+        .update(`${ts}.${payloadBody}`)
+        .digest("hex");
+      signatureHeaders["X-Scrlpets-Signature"] = `t=${ts},v1=${digest}`;
     }
 
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
+    const res = await safeExternalFetch(target.webhookUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "Scrlpets-Syndicator/1.0",
+        ...signatureHeaders,
+      },
+      body: payloadBody,
+      timeoutMs: 6000,
+    });
 
-      const res = await fetch(target.webhookUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "User-Agent": "Scrlpets-Syndicator/1.0",
-          ...(process.env.SYNDICATION_SECRET
-            ? { "X-Scrlpets-Signature": process.env.SYNDICATION_SECRET }
-            : {}),
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeout);
-
-      if (res.ok) {
-        anySuccess = true;
-        lastMessage = "Post successfully dispatched to syndication pipeline.";
-        if (recordLog) {
-          await recordLog({
-            platform: target.platform,
-            status: "sent",
-            detail: lastMessage,
-            url: canonicalUrl,
-          });
-        }
-      } else {
-        lastMessage = `Syndication endpoint returned status ${res.status}`;
-        if (recordLog) {
-          await recordLog({
-            platform: target.platform,
-            status: "failed",
-            detail: lastMessage,
-            url: canonicalUrl,
-          });
-        }
-      }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      lastMessage = `Failed to dispatch syndication: ${message}`;
+    if (res.ok) {
+      anySuccess = true;
+      lastMessage = "Post successfully dispatched to syndication pipeline.";
       if (recordLog) {
         await recordLog({
           platform: target.platform,
-          status: "failed",
+          status: "sent",
+          detail: lastMessage,
+          url: canonicalUrl,
+        });
+      }
+    } else {
+      lastMessage = `Failed to dispatch syndication: ${res.error}`;
+      if (recordLog) {
+        await recordLog({
+          platform: target.platform,
+          status: res.error.includes("External") || res.error.includes("HTTP") ? "failed" : "skipped",
           detail: lastMessage,
           url: canonicalUrl,
         });

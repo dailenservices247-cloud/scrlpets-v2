@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth/session";
-import { createCheckoutSession, isStripeConfigured } from "@/lib/payments/stripe";
+import {
+  createBillingPortalSession,
+  createCheckoutSession,
+  fetchStripeSubscription,
+  isStripeConfigured,
+} from "@/lib/payments/stripe";
 import { isSubscriptionsEnabled } from "./queries";
 
 export type SubscriptionResult =
@@ -74,7 +79,7 @@ export async function startSubscriptionCheckout(
   const supabase = await createClient();
   const { data: tierRow, error: tierError } = await supabase
     .from("subscription_tiers")
-    .select("key,name,monthly_price_cents,description,enabled")
+    .select("key,name,monthly_price_cents,description,enabled,term_months")
     .eq("key", tierKey)
     .maybeSingle();
 
@@ -85,18 +90,24 @@ export async function startSubscriptionCheckout(
     monthly_price_cents: number;
     description: string | null;
     enabled: boolean;
+    term_months: number | null;
   };
   if (!tier.enabled) return { ok: false, error: "tier_not_available" };
   if (!Number.isFinite(tier.monthly_price_cents) || tier.monthly_price_cents <= 0) {
     return { ok: false, error: "free_tier_no_checkout" };
   }
 
+  const termMonths = tier.term_months && tier.term_months > 0 ? tier.term_months : 1;
+  const recurringInterval: "month" | "year" = termMonths === 12 ? "year" : "month";
+  const recurringIntervalCount = termMonths === 6 ? 6 : 1;
+
   const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const session = await createCheckoutSession({
     mode: "subscription",
     amountCents: tier.monthly_price_cents,
     currency: "usd",
-    recurringInterval: "month",
+    recurringInterval,
+    recurringIntervalCount,
     productName: `Scrlpets ${tier.name}`,
     productDescription: tier.description ?? undefined,
     successUrl: `${base}/settings/subscription?upgraded=1`,
@@ -106,9 +117,49 @@ export async function startSubscriptionCheckout(
     metadata: {
       profile_id: user.id,
       tier_key: tier.key,
+      term_months: String(termMonths),
     },
   });
 
   if (!session.ok) return { ok: false, error: session.reason };
   return { ok: true, checkoutUrl: session.data.url, sessionId: session.data.id };
+}
+
+/**
+ * Creates a self-serve Stripe Billing Portal session for an active Stripe subscriber
+ * so they can update cards, inspect invoices, or cancel directly.
+ */
+export async function openSubscriptionBillingPortal(): Promise<
+  { ok: true; portalUrl: string } | { ok: false; error: string }
+> {
+  const user = await getSessionUser();
+  if (!user) return { ok: false, error: "auth_required" };
+  if (!(await isSubscriptionsEnabled())) return { ok: false, error: "subscriptions_disabled" };
+  if (!isStripeConfigured()) return { ok: false, error: "not_configured" };
+
+  const supabase = await createClient();
+  const { data: row } = await supabase
+    .from("subscriptions")
+    .select("stripe_subscription_id")
+    .eq("profile_id", user.id)
+    .not("stripe_subscription_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const stripeSubId = (row as { stripe_subscription_id?: string | null } | null)
+    ?.stripe_subscription_id;
+  if (!stripeSubId) return { ok: false, error: "no_stripe_subscription" };
+
+  const sub = await fetchStripeSubscription(stripeSubId);
+  if (!sub.ok) return { ok: false, error: sub.reason };
+
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const portal = await createBillingPortalSession(
+    sub.data.customer,
+    `${base}/settings/subscription`,
+  );
+  if (!portal.ok) return { ok: false, error: portal.reason };
+
+  return { ok: true, portalUrl: portal.data.url };
 }

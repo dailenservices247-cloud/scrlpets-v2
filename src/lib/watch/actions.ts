@@ -186,6 +186,7 @@ export async function createVideoPost(
     void dispatchSyndication({
       postId: created.id as string,
       authorId: user.id,
+      brandId: attribution.brand_id,
       body: body || null,
       mediaUrl: storedMediaUrl,
       contentType: requestedType,
@@ -279,6 +280,7 @@ export async function createLiveStream(
     void dispatchSyndication({
       postId: created.id as string,
       authorId: user.id,
+      brandId: attribution.brand_id,
       body: title,
       mediaUrl: streamUrl,
       contentType: "stream",

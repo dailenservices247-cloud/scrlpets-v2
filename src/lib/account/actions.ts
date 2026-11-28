@@ -14,6 +14,8 @@ const ACTIVE_ORDER_STATUSES = [
   "disputed",
 ] as const;
 
+const ACTIVE_BOOKING_STATUSES = ["requested", "accepted", "funds_held"] as const;
+
 export type AccountResult = { ok: true; message?: string } | { ok: false; error: string };
 
 /**
@@ -53,14 +55,20 @@ export async function exportMyData(): Promise<
   if (!user) return { ok: false, error: "auth_required" };
 
   const [profile, posts, listings, comments, creatures, brands, saved] = await Promise.all([
-    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    supabase
+      .from("profiles")
+      .select(
+        "id,username,display_name,avatar_url,created_at,bio,tree_privacy,show_read_receipts," +
+          "breeds_animals,cover_url,species_interests,onboarded_at,username_changed_at,city,state_code",
+      )
+      .eq("id", user.id)
+      .maybeSingle(),
     supabase.from("posts").select("*").eq("author_id", user.id),
     supabase.from("listings").select("*").eq("seller_id", user.id),
     supabase.from("comments").select("*").eq("author_id", user.id),
-    // Explicit columns, not "*": anchor_value is revoked from client roles, and
-    // `select *` on a table you lack a column privilege for ERRORS rather than
-    // narrowing. The anchor is the owner's own data and belongs in their export,
-    // so it comes back through the definer below.
+    // Explicit columns, not "*": anchor_value and private location columns are
+    // withheld from direct client SELECT (`select *` throws 42501 when any
+    // column privilege is revoked).
     supabase
       .from("creatures")
       .select(
@@ -112,10 +120,12 @@ export async function exportMyData(): Promise<
 /**
  * Apple Guideline 5.1.1(v) self-serve account deletion.
  *
- * Blocks deletion when active open held-payment or in-transit orders exist as
- * buyer or seller. When clear, records an audit row, scrubs PII on `profiles`,
- * deletes the Supabase auth user via service-role (falling back to soft-delete
- * only when historical closed orders hold ON DELETE RESTRICT references), and
+ * Blocks deletion when active open held-payment orders or active service
+ * bookings exist as buyer or seller/provider. When clear, records an audit row,
+ * scrubs PII (including coarse/precise location) on `profiles`, cleans up OAuth
+ * tokens and soft-deletes public posts/listings, deletes the Supabase auth user
+ * via service-role (falling back to soft-delete only when closed orders hold
+ * ON DELETE RESTRICT references), marks the deletion request completed, and
  * signs out the active session.
  */
 export async function requestAccountDeletion(): Promise<AccountResult> {
@@ -134,6 +144,17 @@ export async function requestAccountDeletion(): Promise<AccountResult> {
   if (ordersError) return { ok: false, error: ordersError.message };
   if ((openOrders ?? []).length > 0) {
     return { ok: false, error: "active_orders_exist" };
+  }
+
+  const { data: openBookings, error: bookingsError } = await supabase
+    .from("service_bookings")
+    .select("id")
+    .or(`buyer_id.eq.${user.id},provider_id.eq.${user.id}`)
+    .in("status", [...ACTIVE_BOOKING_STATUSES])
+    .limit(1);
+  if (bookingsError) return { ok: false, error: bookingsError.message };
+  if ((openBookings ?? []).length > 0) {
+    return { ok: false, error: "active_bookings_exist" };
   }
 
   const { error: auditError } = await supabase
@@ -161,9 +182,32 @@ export async function requestAccountDeletion(): Promise<AccountResult> {
         avatar_url: null,
         cover_url: null,
         bio: null,
+        city: null,
+        state_code: null,
+        postal_code: null,
+        latitude: null,
+        longitude: null,
       })
       .eq("id", user.id);
     if (scrubError) return { ok: false, error: scrubError.message };
+
+    const nowIso = new Date().toISOString();
+    await service.from("social_connections").delete().eq("profile_id", user.id);
+    await service
+      .from("brand_memberships")
+      .delete()
+      .eq("profile_id", user.id)
+      .neq("role", "owner");
+    await service
+      .from("posts")
+      .update({ deleted_at: nowIso })
+      .eq("author_id", user.id)
+      .is("deleted_at", null);
+    await service
+      .from("listings")
+      .update({ deleted_at: nowIso, availability: "sold" })
+      .eq("seller_id", user.id)
+      .is("deleted_at", null);
 
     const { error: deleteError } = await service.auth.admin.deleteUser(user.id);
     if (deleteError) {
@@ -180,12 +224,12 @@ export async function requestAccountDeletion(): Promise<AccountResult> {
       if (softDeleteError) {
         return { ok: false, error: softDeleteError.message };
       }
-
-      await service
-        .from("account_deletion_requests")
-        .update({ status: "completed", completed_at: new Date().toISOString() })
-        .eq("profile_id", user.id);
     }
+
+    await service
+      .from("account_deletion_requests")
+      .update({ status: "completed", completed_at: nowIso })
+      .eq("profile_id", user.id);
 
     await supabase.auth.signOut();
     return { ok: true, message: "account_deleted" };
@@ -198,9 +242,15 @@ export async function requestAccountDeletion(): Promise<AccountResult> {
       avatar_url: null,
       cover_url: null,
       bio: null,
+      city: null,
+      state_code: null,
+      postal_code: null,
+      latitude: null,
+      longitude: null,
     })
     .eq("id", user.id);
   if (scrubError) return { ok: false, error: scrubError.message };
 
+  await supabase.auth.signOut();
   return { ok: true, message: "deletion_requested" };
 }

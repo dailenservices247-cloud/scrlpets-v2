@@ -150,6 +150,7 @@ export async function syncYouTubeChannelAction(input: {
 
   let importedCount = 0;
   let skippedDuplicates = 0;
+  let lastInsertError: string | null = null;
 
   for (const video of candidateVideos) {
     if (seenUrls.has(video.watchUrl)) {
@@ -170,7 +171,7 @@ export async function syncYouTubeChannelAction(input: {
       body: bodyText.slice(0, 1200),
       media_url: video.watchUrl,
       external_video_url: video.watchUrl,
-      media_provider: "youtube",
+      media_provider: "embed",
       thumbnail_url: video.thumbnailUrl,
       posting_as_type: input.brandId ? "brand" : "person",
       brand_id: input.brandId || null,
@@ -179,7 +180,13 @@ export async function syncYouTubeChannelAction(input: {
     if (!insertErr) {
       importedCount++;
       seenUrls.add(video.watchUrl);
+    } else {
+      lastInsertError = insertErr.message;
     }
+  }
+
+  if (importedCount === 0 && lastInsertError) {
+    return { ok: false, error: lastInsertError };
   }
 
   await supabase.rpc("upsert_social_connection", {

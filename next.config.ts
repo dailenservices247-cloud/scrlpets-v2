@@ -56,7 +56,11 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=()",
+    value: "camera=(self), microphone=(self), geolocation=(self)",
+  },
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains; preload",
   },
   ...(process.env.NODE_ENV === "production"
     ? [
@@ -73,11 +77,6 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "**.scrlpets.com" },
     ],
   },
-  // The doorway rule (visual system spec §5). Without this flag React's
-  // <ViewTransition> is inert, so tapping a tile cuts to the destination
-  // instead of the tapped media growing into it. Browsers without View
-  // Transitions support simply navigate, which is today's behaviour.
-  experimental: { viewTransition: true },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

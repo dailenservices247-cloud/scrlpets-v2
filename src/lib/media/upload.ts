@@ -312,12 +312,13 @@ export async function uploadVoiceNote(
   userId: string,
 ): Promise<{ url: string } | { error: string }> {
   const supabase = createClient();
-  const ext = blob.type.includes("mp4") || blob.type.includes("m4a") ? "m4a" : "webm";
+  const cleanMime = (blob.type || "audio/webm").split(";")[0].trim() || "audio/webm";
+  const ext = cleanMime.includes("mp4") || cleanMime.includes("m4a") ? "m4a" : "webm";
   const path = `${userId}/audio-${crypto.randomUUID()}.${ext}`;
 
   const { error } = await supabase.storage
     .from("media")
-    .upload(path, blob, { contentType: blob.type || "audio/webm" });
+    .upload(path, blob, { contentType: cleanMime });
 
   if (error) return { error: error.message };
   const { data } = supabase.storage.from("media").getPublicUrl(path);

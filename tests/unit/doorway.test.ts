@@ -43,9 +43,16 @@ describe("the doorway rule", () => {
   });
 
   it("view transitions are enabled, or every name above is inert", () => {
-    // Without the flag React's <ViewTransition> does nothing: the names are all
-    // correct, the page cuts instead of morphing, and nothing errors to say so.
-    expect(read("next.config.ts")).toMatch(/viewTransition:\s*true/);
+    // Next.js 16.3+ removed experimental.viewTransition and enables App Router
+    // React <ViewTransition> support natively out of the box.
+    const pkg = JSON.parse(read("package.json")) as { dependencies?: { next?: string } };
+    const nextRange = pkg.dependencies?.next ?? "";
+    const match = /(\d+)\.(\d+)/.exec(nextRange);
+    expect(match).not.toBeNull();
+    const major = Number(match![1]);
+    const minor = Number(match![2]);
+    expect(major > 16 || (major === 16 && minor >= 3)).toBe(true);
+    expect(read("next.config.ts")).not.toMatch(/viewTransition/);
   });
 
   it("the morph runs at the spec's duration on the one shared curve", () => {

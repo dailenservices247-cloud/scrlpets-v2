@@ -216,8 +216,6 @@ export async function search(
     avatar_url: string | null;
     city?: string | null;
     state_code?: string | null;
-    latitude?: number | null;
-    longitude?: number | null;
   };
   type BrandRow = {
     slug: string;
@@ -250,21 +248,44 @@ export async function search(
     ((Boolean(stateCode) || Boolean(city) || Boolean(postalCode) || hasOriginRadius) &&
       !listingOnlyFacets);
 
-  let peoplePromise: PromiseLike<{ data: unknown[] | null }> | null = null;
-  if (searchPeopleAndBrands) {
+  const useProfilesRpc =
+    searchPeopleAndBrands &&
+    (Boolean(postalCode) || hasOriginRadius) &&
+    typeof supabase.rpc === "function";
+
+  const fetchPeople = async (): Promise<{ data: unknown[] | null }> => {
+    if (!searchPeopleAndBrands) return { data: null };
+    if (useProfilesRpc) {
+      const rpcPeople = await supabase.rpc("search_profiles_public", {
+        search_pattern: pattern,
+        filter_state: stateCode ?? null,
+        filter_city: city ?? null,
+        filter_postal_code: postalCode ?? null,
+        origin_lat: hasOriginRadius ? latitude! : null,
+        origin_lon: hasOriginRadius ? longitude! : null,
+        radius_miles: hasOriginRadius ? radiusMiles! : null,
+        row_limit: 10,
+      });
+      if (!rpcPeople.error && Array.isArray(rpcPeople.data)) {
+        return { data: rpcPeople.data as unknown[] };
+      }
+    }
     let pq = supabase
       .from("profiles")
       .select(
         useLocationRpc
-          ? "username, display_name, avatar_url, city, state_code, latitude, longitude"
+          ? "username, display_name, avatar_url, city, state_code"
           : "username, display_name, avatar_url",
       );
     if (pattern) pq = pq.or(`username.ilike.${pattern},display_name.ilike.${pattern}`);
     if (stateCode) pq = pq.ilike("state_code", stateCode);
     if (city) pq = pq.ilike("city", likePattern(city));
-    if (postalCode) pq = pq.ilike("postal_code", postalCode);
-    peoplePromise = pq.limit(hasOriginRadius ? 40 : 10);
-  }
+    return pq.limit(10);
+  };
+
+  const peoplePromise: PromiseLike<{ data: unknown[] | null }> | null = searchPeopleAndBrands
+    ? fetchPeople()
+    : null;
 
   let brandsPromise: PromiseLike<{ data: unknown[] | null }> | null = null;
   if (searchPeopleAndBrands) {
@@ -582,8 +603,10 @@ export async function search(
       .slice(0, 10);
   };
 
+  const rawPeople = (peopleRes?.data ?? []) as unknown as PersonRow[];
+
   return {
-    people: filterByOrigin((peopleRes?.data ?? []) as unknown as PersonRow[]).map((r) => ({
+    people: rawPeople.slice(0, 10).map((r) => ({
       username: r.username,
       displayName: r.display_name,
       avatarUrl: r.avatar_url,

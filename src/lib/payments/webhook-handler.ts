@@ -46,6 +46,8 @@ type StripeEvent = {
     object: {
       id: string;
       mode?: string;
+      status?: string | null;
+      payment_status?: string | null;
       amount_received?: number;
       amount?: number;
       payment_intent?: string | { id?: string } | null;
@@ -252,6 +254,9 @@ export async function handleStripeWebhook(
 
   // ------------------------------------------------------------- subscriptions
   if (event.type === "checkout.session.completed") {
+    if (object.payment_status === "unpaid") {
+      return { status: 200, body: { received: true, ignored: "unpaid" } };
+    }
     const subscriptionId =
       typeof object.subscription === "string"
         ? object.subscription
@@ -260,10 +265,17 @@ export async function handleStripeWebhook(
     const tierKey = object.metadata?.tier_key;
 
     if ((object.mode === "subscription" || subscriptionId) && profileId && tierKey && subscriptionId) {
-      const periodEnd =
-        typeof object.current_period_end === "number" && object.current_period_end > 0
-          ? new Date(object.current_period_end * 1000).toISOString()
-          : null;
+      let periodEnd: string | null = null;
+      if (typeof object.current_period_end === "number" && object.current_period_end > 0) {
+        periodEnd = new Date(object.current_period_end * 1000).toISOString();
+      } else if (object.metadata?.term_months) {
+        const parsedMonths = Number(object.metadata.term_months);
+        if (Number.isInteger(parsedMonths) && parsedMonths >= 1 && parsedMonths <= 36) {
+          const endDate = new Date();
+          endDate.setUTCMonth(endDate.getUTCMonth() + parsedMonths);
+          periodEnd = endDate.toISOString();
+        }
+      }
       const { error } = await supabase.rpc("activate_paid_subscription", {
         target_profile: profileId,
         target_tier: tierKey,
@@ -271,6 +283,47 @@ export async function handleStripeWebhook(
         period_end: periodEnd,
       });
       if (error) return { status: 500, body: { error: "subscription_activation_failed" } };
+    }
+    return { status: 200, body: { received: true } };
+  }
+
+  if (event.type === "customer.subscription.updated") {
+    const subId = object.id.startsWith("sub_") ? object.id : null;
+    if (!subId) {
+      return { status: 200, body: { received: true, ignored: "missing_subscription_id" } };
+    }
+    if (object.status === "canceled" || object.status === "unpaid") {
+      const { error } = await supabase.rpc("cancel_stripe_subscription", {
+        stripe_sub_id: subId,
+      });
+      if (error) return { status: 500, body: { error: "subscription_cancel_failed" } };
+      return { status: 200, body: { received: true } };
+    }
+    if (typeof supabase.from === "function") {
+      const patch: Record<string, unknown> = {};
+      if (object.status === "past_due") patch.status = "past_due";
+      else if (object.status === "active") patch.status = "active";
+      if (typeof object.current_period_end === "number" && object.current_period_end > 0) {
+        patch.current_period_end = new Date(object.current_period_end * 1000).toISOString();
+      }
+      if (Object.keys(patch).length > 0) {
+        await supabase.from("subscriptions").update(patch).eq("stripe_subscription_id", subId);
+      }
+    }
+    return { status: 200, body: { received: true } };
+  }
+
+  if (event.type === "invoice.payment_failed") {
+    const subscriptionId =
+      typeof object.subscription === "string"
+        ? object.subscription
+        : (object.subscription?.id ?? null);
+    if (subscriptionId && typeof supabase.from === "function") {
+      await supabase
+        .from("subscriptions")
+        .update({ status: "past_due" })
+        .eq("stripe_subscription_id", subscriptionId)
+        .eq("status", "active");
     }
     return { status: 200, body: { received: true } };
   }

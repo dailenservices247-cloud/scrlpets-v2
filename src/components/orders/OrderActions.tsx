@@ -446,10 +446,12 @@ export function OrderActions({
           <p className="text-xs text-muted-foreground">
             {order.status === "deposit_held"
               ? "Animal is verified on the way or ready for handover. Relinquish the remaining balance to hold under buyer protection."
-              : "Pay the required deposit to reserve the animal, or pay in full."}
+              : (order.depositCents ?? 0) > 0
+                ? "Pay the required deposit to reserve the animal, or pay in full."
+                : "Pay the total amount to hold securely under buyer protection."}
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
-            {order.status === "awaiting_payment" && (
+            {order.status === "awaiting_payment" && (order.depositCents ?? 0) > 0 && (
               <Button
                 type="button"
                 disabled={busy}

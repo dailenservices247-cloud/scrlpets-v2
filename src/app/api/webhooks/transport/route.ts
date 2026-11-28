@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -18,13 +19,29 @@ interface TransportWebhookBody {
   estimatedArrival?: string;
 }
 
+function sha256(value: string): Buffer {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+
+function extractTransportToken(request: Request): string | null {
+  const auth = request.headers.get("Authorization")?.trim();
+  if (auth) {
+    const bearer = /^Bearer\s+(.+)$/i.exec(auth);
+    return bearer ? bearer[1].trim() : auth;
+  }
+  const custom = request.headers.get("X-Scrlpets-Transport-Secret")?.trim();
+  return custom || null;
+}
+
 export async function POST(request: Request) {
-  const secret = process.env.TRANSPORT_WEBHOOK_SECRET;
-  if (secret) {
-    const authHeader = request.headers.get("Authorization") || request.headers.get("X-Scrlpets-Transport-Secret");
-    if (authHeader !== secret && authHeader !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-    }
+  const secret = process.env.TRANSPORT_WEBHOOK_SECRET?.trim();
+  if (!secret) {
+    return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  }
+
+  const providedToken = extractTransportToken(request);
+  if (!providedToken || !timingSafeEqual(sha256(providedToken), sha256(secret))) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
   let body: TransportWebhookBody;
@@ -49,13 +66,16 @@ export async function POST(request: Request) {
   // Verify order exists
   const { data: order, error: orderErr } = await supabase
     .from("orders")
-    .select("id, status, title_snapshot")
+    .select("id, status, title_snapshot, inspection_hours")
     .eq("id", orderId)
     .maybeSingle();
 
   if (orderErr || !order) {
     return NextResponse.json({ error: "order_not_found" }, { status: 404 });
   }
+
+  const inspectionHours =
+    (order as { inspection_hours?: number | null }).inspection_hours ?? 72;
 
   // Format notification body based on event
   let messageBody = "";
@@ -85,21 +105,21 @@ export async function POST(request: Request) {
       break;
 
     case "completed":
-      messageBody = `✅ Delivery Completed: Physical handover confirmed by 3rd-party courier. 48-hour veterinary inspection window is now active.`;
+      messageBody = `✅ Delivery Completed: Physical handover confirmed by 3rd-party courier. ${inspectionHours}-hour veterinary inspection window is now active.`;
       break;
 
     default:
       messageBody = `📦 Transport Status Update: ${event} ${notes ? `— ${notes}` : ""}`;
   }
 
-  // Post to order thread
-  const { error: postErr } = await supabase.rpc("post_order_message", {
+  // Post to order thread via service-role system helper
+  const { error: postErr } = await supabase.rpc("post_system_order_message", {
     target_order: orderId,
     body: messageBody,
   });
 
   if (postErr) {
-    return NextResponse.json({ error: "failed_to_post_update", details: postErr.message }, { status: 500 });
+    return NextResponse.json({ error: "failed_to_post_update" }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true, received: true, event });

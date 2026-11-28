@@ -154,7 +154,7 @@ export function CreatorMonetizationPanel({
             <div>
               <p className="font-semibold text-foreground">Allow Watch Sponsored Slot</p>
               <p className="text-micro text-muted-foreground">
-                Display active pet-industry sponsor cards below your videos &amp; track attribution.
+                Telemetry Preview — logs sponsored impressions &amp; clicks on your videos (revenue-share payouts activate with ad billing).
               </p>
             </div>
           </label>

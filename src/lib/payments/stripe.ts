@@ -202,6 +202,7 @@ export async function createCheckoutSession(input: {
   productDescription?: string;
   priceId?: string | null;
   recurringInterval?: "month" | "year";
+  recurringIntervalCount?: number;
   successUrl: string;
   cancelUrl: string;
   metadata: Record<string, string>;
@@ -229,6 +230,12 @@ export async function createCheckoutSession(input: {
     }
     if (input.mode === "subscription") {
       body.set("line_items[0][price_data][recurring][interval]", input.recurringInterval ?? "month");
+      if (input.recurringIntervalCount && input.recurringIntervalCount > 1) {
+        body.set(
+          "line_items[0][price_data][recurring][interval_count]",
+          String(input.recurringIntervalCount),
+        );
+      }
     }
   }
 
@@ -287,4 +294,48 @@ export async function createRefund(input: {
   if (input.reason) body.set("metadata[branch]", input.reason);
   // Same reasoning as transfers: a retry after a crash must not refund twice.
   return post<StripeRefund>("/refunds", body, `refund_${input.refundId}`);
+}
+
+export async function fetchStripeSubscription(subscriptionId: string): Promise<
+  ConnectResult<{ id: string; customer: string; status: string; current_period_end?: number }>
+> {
+  const k = stripeKey();
+  if (!k.ok) return k;
+  const response = await fetch(`${API}/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+    headers: { Authorization: `Bearer ${k.key}` },
+  });
+  const json = (await response.json()) as {
+    id: string;
+    customer: string | { id: string };
+    status: string;
+    current_period_end?: number;
+    error?: { code?: string; message?: string };
+  };
+  if (!response.ok) {
+    return { ok: false, reason: json.error?.code ?? json.error?.message ?? "provider_error" };
+  }
+  const customerId = typeof json.customer === "string" ? json.customer : json.customer?.id;
+  if (!customerId) return { ok: false, reason: "missing_customer" };
+  return {
+    ok: true,
+    data: {
+      id: json.id,
+      customer: customerId,
+      status: json.status,
+      current_period_end: json.current_period_end,
+    },
+  };
+}
+
+export async function createBillingPortalSession(
+  customerId: string,
+  returnUrl: string,
+): Promise<ConnectResult<{ url: string }>> {
+  return post<{ url: string }>(
+    "/billing_portal/sessions",
+    new URLSearchParams({
+      customer: customerId,
+      return_url: returnUrl,
+    }),
+  );
 }

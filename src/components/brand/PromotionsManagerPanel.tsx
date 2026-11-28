@@ -26,6 +26,7 @@ import {
   startPromoCheckoutAction,
   togglePromoStatusAction,
 } from "@/lib/promotions/actions";
+import { openDigitalUpgradeCheckout } from "@/lib/mobile/capacitor-bridge";
 import { formatPrice } from "@/lib/shop/format";
 import { cn } from "@/lib/utils";
 
@@ -100,7 +101,7 @@ export function PromotionsManagerPanel({
   );
   const [actionLinkText, setActionLinkText] = useState("View profile");
   const [ctaText, setCtaText] = useState("Learn more");
-  const [destinationUrl, setDestinationUrl] = useState("https://scrlpets.com/discover");
+  const [destinationUrl, setDestinationUrl] = useState("/market");
   const [mediaUrl, setMediaUrl] = useState(
     "https://images.unsplash.com/photo-1544568100-847a948585b9?auto=format&fit=crop&w=1200&q=80"
   );
@@ -156,7 +157,7 @@ export function PromotionsManagerPanel({
           router.refresh();
           return;
         }
-        window.location.assign(checkout.checkoutUrl);
+        openDigitalUpgradeCheckout(checkout.checkoutUrl, "post_boost");
         return;
       }
 
@@ -182,7 +183,7 @@ export function PromotionsManagerPanel({
         );
         return;
       }
-      window.location.assign(checkout.checkoutUrl);
+      openDigitalUpgradeCheckout(checkout.checkoutUrl, "post_boost");
     });
   };
 
@@ -379,10 +380,10 @@ export function PromotionsManagerPanel({
                   Destination URL
                 </label>
                 <input
-                  type="url"
+                  type="text"
                   value={destinationUrl}
                   onChange={(e) => setDestinationUrl(e.target.value)}
-                  placeholder="https://..."
+                  placeholder="/market or https://..."
                   className="w-full rounded-xl border border-input bg-transparent p-2.5 text-sm"
                 />
               </div>

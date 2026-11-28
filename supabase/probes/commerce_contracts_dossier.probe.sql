@@ -8,6 +8,7 @@ do $probe$
 declare
   seller uuid := '00000000-0000-0000-0000-000000000011';
   buyer  uuid := '00000000-0000-0000-0000-000000000001';
+  hauler uuid;
   creature uuid := '68cd1574-966d-43f7-a212-0d5fa0ec1f9c';
   conv uuid;
   lst uuid;
@@ -32,7 +33,21 @@ begin
     returning id into conv;
   end if;
 
-  -- Setup seller eligibility
+  -- Setup seller and third-party verified hauler eligibility
+  select id into hauler
+    from public.profiles
+   where id not in (seller, buyer)
+   order by created_at asc
+   limit 1;
+  if hauler is null then
+    raise exception 'PROBE INVALID: expected third profile for hauler';
+  end if;
+  delete from public.account_suspensions where profile_id in (seller, buyer, hauler);
+  delete from public.seller_programs where profile_id = hauler and program_type = 'transporter';
+  insert into public.seller_programs (profile_id, program_type, status, credential_number, issuing_authority)
+  values (hauler, 'transporter', 'approved', 'APHIS-CCD-1', 'USDA APHIS');
+  perform public.upsert_payout_account(hauler, 'acct_ccd_hauler', true, true, true);
+
   insert into public.animal_eligibility (creature_id, attested_by, status)
   values (creature, seller, 'attested') on conflict (creature_id) do update set status = 'attested';
   insert into public.identity_verifications (profile_id, status) values (buyer, 'verified')
@@ -111,7 +126,7 @@ begin
   -- --------------------------------------------------------------------------
   perform set_config('role', 'postgres', true);
   insert into public.services (owner_id, name, category, price_cents, payout_policy, active)
-  values (seller, 'PROBE Carrier Service', 'transport', 15000, 'paid_on_show_up', true)
+  values (hauler, 'PROBE Carrier Service', 'transport', 15000, 'paid_on_show_up', true)
   returning id into svc;
 
   perform set_config('request.jwt.claims', json_build_object('sub', buyer, 'role', 'authenticated')::text, true);

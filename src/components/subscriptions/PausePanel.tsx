@@ -4,7 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { pauseSubscription, resumeSubscription } from "@/lib/subscriptions/actions";
+import { openDigitalUpgradeCheckout } from "@/lib/mobile/capacitor-bridge";
+import {
+  openSubscriptionBillingPortal,
+  pauseSubscription,
+  resumeSubscription,
+} from "@/lib/subscriptions/actions";
 import type { Subscription, SubscriptionTier } from "@/lib/subscriptions/queries";
 
 /**
@@ -60,6 +65,18 @@ export function PausePanel({
       return;
     }
     router.refresh();
+  }
+
+  async function openBillingPortal() {
+    setBusy(true);
+    setError(null);
+    const res = await openSubscriptionBillingPortal();
+    setBusy(false);
+    if (!res.ok) {
+      setError(explain(res.error));
+      return;
+    }
+    openDigitalUpgradeCheckout(res.portalUrl, "digital_subscription");
   }
 
   return (
@@ -124,6 +141,19 @@ export function PausePanel({
         <p className="text-sm text-destructive" data-testid="pause-error">
           {error}
         </p>
+      )}
+
+      {subscription.stripeSubscriptionId && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          data-testid="manage-billing-portal"
+          onClick={openBillingPortal}
+          className="mt-1"
+        >
+          Manage billing in Stripe
+        </Button>
       )}
     </div>
   );
