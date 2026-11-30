@@ -1,3 +1,4 @@
+import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 
 export type IdentityStatus = "none" | "pending" | "verified" | "failed" | "canceled";
@@ -126,8 +127,167 @@ export async function getPendingPrograms(): Promise<
   }));
 }
 
+export type PlatformRoleName =
+  | "admin"
+  | "super_admin"
+  | "moderator"
+  | "finance_adjudicator"
+  | "verification_reviewer"
+  | "support_agent"
+  | "content_editor";
+
+export type PlatformStaffAccess = {
+  userId: string | null;
+  aal: "aal1" | "aal2";
+  roles: PlatformRoleName[];
+  isAdmin: boolean;
+  canModerate: boolean;
+  canSupport: boolean;
+  canReviewVerifications: boolean;
+  canAdjudicateFinance: boolean;
+  isStaff: boolean;
+  mfaRequiredForStaff: boolean;
+};
+
+export async function getPlatformStaffAccess(): Promise<PlatformStaffAccess> {
+  const empty: PlatformStaffAccess = {
+    userId: null,
+    aal: "aal1",
+    roles: [],
+    isAdmin: false,
+    canModerate: false,
+    canSupport: false,
+    canReviewVerifications: false,
+    canAdjudicateFinance: false,
+    isStaff: false,
+    mfaRequiredForStaff: false,
+  };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return empty;
+
+  const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const aal: "aal1" | "aal2" = aalData?.currentLevel === "aal2" ? "aal2" : "aal1";
+
+  let rawRoles: PlatformRoleName[] = [];
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (url && serviceKey) {
+    const admin = createServiceClient(url, serviceKey);
+    const { data: rows } = await admin
+      .from("platform_roles")
+      .select("role")
+      .eq("profile_id", user.id);
+    rawRoles = ((rows ?? []) as { role: PlatformRoleName }[]).map((r) => r.role);
+  } else {
+    const { data: rows } = await supabase
+      .from("platform_roles")
+      .select("role")
+      .eq("profile_id", user.id);
+    rawRoles = ((rows ?? []) as { role: PlatformRoleName }[]).map((r) => r.role);
+  }
+
+  const hasVerifiedRole = (allowed: PlatformRoleName[]) =>
+    aal === "aal2" && rawRoles.some((r) => allowed.includes(r));
+
+  const isAdmin = hasVerifiedRole(["admin", "super_admin"]);
+  const canModerate = hasVerifiedRole(["admin", "super_admin", "moderator"]);
+  const canSupport = hasVerifiedRole([
+    "admin",
+    "super_admin",
+    "moderator",
+    "support_agent",
+  ]);
+  const canReviewVerifications = hasVerifiedRole([
+    "admin",
+    "super_admin",
+    "verification_reviewer",
+  ]);
+  const canAdjudicateFinance = hasVerifiedRole([
+    "admin",
+    "super_admin",
+    "finance_adjudicator",
+  ]);
+  const isStaff =
+    isAdmin ||
+    canModerate ||
+    canSupport ||
+    canReviewVerifications ||
+    canAdjudicateFinance;
+
+  const staffRoleSet: PlatformRoleName[] = [
+    "admin",
+    "super_admin",
+    "moderator",
+    "finance_adjudicator",
+    "verification_reviewer",
+    "support_agent",
+  ];
+  const mfaRequiredForStaff =
+    !isStaff && aal !== "aal2" && rawRoles.some((r) => staffRoleSet.includes(r));
+
+  return {
+    userId: user.id,
+    aal,
+    roles: rawRoles,
+    isAdmin,
+    canModerate,
+    canSupport,
+    canReviewVerifications,
+    canAdjudicateFinance,
+    isStaff,
+    mfaRequiredForStaff,
+  };
+}
+
 export async function isPlatformAdmin(): Promise<boolean> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("is_platform_admin");
   return data === true;
+}
+
+export type TransportServiceCoverage = {
+  id: string;
+  name: string;
+  regions: string[];
+};
+
+export async function getMyTransportCoverage(
+  profileId: string,
+): Promise<TransportServiceCoverage[]> {
+  const supabase = await createClient();
+  const { data: services } = await supabase
+    .from("services")
+    .select("id, name")
+    .eq("owner_id", profileId)
+    .eq("category", "transport")
+    .order("created_at", { ascending: true });
+
+  const list = (services ?? []) as { id: string; name: string }[];
+  if (list.length === 0) return [];
+
+  const { data: cov } = await supabase
+    .from("transport_coverage")
+    .select("service_id, region_code")
+    .in(
+      "service_id",
+      list.map((s) => s.id),
+    )
+    .order("region_code", { ascending: true });
+
+  const byService = new Map<string, string[]>();
+  for (const row of (cov ?? []) as { service_id: string; region_code: string }[]) {
+    const arr = byService.get(row.service_id) ?? [];
+    arr.push(row.region_code);
+    byService.set(row.service_id, arr);
+  }
+
+  return list.map((s) => ({
+    id: s.id,
+    name: s.name,
+    regions: byService.get(s.id) ?? [],
+  }));
 }

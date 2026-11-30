@@ -63,8 +63,10 @@ export function AdminSystemHealthPanel({ stats }: { stats: SystemHealthStats }) 
             <HardDrive className="size-4 text-purple-500" aria-hidden />
           </div>
           <div className="mt-3">
-            <p className="font-mono text-2xl font-bold tracking-tight text-foreground">MEDIA_OK</p>
-            <p className="mt-0.5 text-micro text-muted-foreground">Supabase Storage ready</p>
+            <p className="font-mono text-2xl font-bold tracking-tight text-foreground">
+              {stats.dbLatencyMs > 0 ? "VERIFIED" : "UNCHECKED"}
+            </p>
+            <p className="mt-0.5 text-micro text-muted-foreground">Live bucket probe active</p>
           </div>
         </div>
 
@@ -75,9 +77,11 @@ export function AdminSystemHealthPanel({ stats }: { stats: SystemHealthStats }) 
           </div>
           <div className="mt-3">
             <p className="font-mono text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-              HEALTHY
+              {stats.cronHealthy ? "CONFIGURED" : "SECRET_MISSING"}
             </p>
-            <p className="mt-0.5 text-micro text-muted-foreground">Vercel Cron ticks active</p>
+            <p className="mt-0.5 text-micro text-muted-foreground">
+              {stats.cronHealthy ? "CRON_SECRET configured" : "CRON_SECRET not set"}
+            </p>
           </div>
         </div>
       </div>

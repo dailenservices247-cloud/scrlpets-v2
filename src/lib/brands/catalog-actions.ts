@@ -8,6 +8,7 @@ import { parseCatalogCsv, type ParsedCatalogRow, type RowValidationError } from 
 import { parseProductHtml, type ParsedExternalProduct } from "./product-url-importer";
 import { normalizeShopifyProductsUrl, parseShopifyProductsJson } from "./shopify-importer";
 import { safeExternalFetch } from "@/lib/security/safe-external-fetch";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
 
 export type BulkImportResult = {
   ok: boolean;
@@ -33,6 +34,11 @@ export async function bulkImportCatalog(
   const role = await getBrandRole(user.id, brandId);
   if (!role || !canManageBrandContent(role)) {
     return { ok: false, importedCount: 0, errors: [], error: "You must be a manager of this brand to import catalog products." };
+  }
+
+  const rl = await enforceRateLimit(`brand_csv:${user.id}`, 15, 3600);
+  if (!rl.allowed) {
+    return { ok: false, importedCount: 0, errors: [], error: "Catalog import rate limit exceeded. Try again later." };
   }
 
   // Lookup brand metadata
@@ -75,7 +81,7 @@ export async function bulkImportCatalog(
     stock_quantity: r.stockQuantity,
     shipping_fee_cents: r.shippingFeeCents,
     deposit_bps: 0,
-    inspection_hours: 48,
+    inspection_hours: 24,
     availability: "available",
     currency: "usd",
   }));
@@ -122,6 +128,37 @@ export async function importProductFromUrlAction(rawUrl: string): Promise<
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Authentication required." };
 
+  const [{ count: brandCount }, { count: programCount }, { data: prof }] = await Promise.all([
+    supabase
+      .from("brand_memberships")
+      .select("id", { count: "exact", head: true })
+      .eq("profile_id", user.id)
+      .in("role", ["owner", "admin"]),
+    supabase
+      .from("seller_programs")
+      .select("id", { count: "exact", head: true })
+      .eq("profile_id", user.id)
+      .eq("status", "approved"),
+    supabase.from("profiles").select("breeds_animals").eq("id", user.id).maybeSingle(),
+  ]);
+
+  const hasSellerEligibility =
+    (brandCount ?? 0) > 0 ||
+    (programCount ?? 0) > 0 ||
+    Boolean((prof as { breeds_animals?: boolean } | null)?.breeds_animals);
+
+  if (!hasSellerEligibility) {
+    return {
+      ok: false,
+      error: "Approved seller, breeder, or brand manager access is required to import external URLs.",
+    };
+  }
+
+  const rl = await enforceRateLimit(`url_import:${user.id}`, 20, 3600);
+  if (!rl.allowed) {
+    return { ok: false, error: "URL import rate limit exceeded. Please wait before trying again." };
+  }
+
   const fetched = await safeExternalFetch(rawUrl);
   if (!fetched.ok) {
     return { ok: false, error: fetched.error };
@@ -164,6 +201,17 @@ export async function importShopifyStoreAction(input: {
       variantCount: 0,
       skippedCount: 0,
       error: "You must be a manager of this brand to sync Shopify inventory.",
+    };
+  }
+
+  const rl = await enforceRateLimit(`shopify_import:${user.id}`, 10, 3600);
+  if (!rl.allowed) {
+    return {
+      ok: false,
+      importedCount: 0,
+      variantCount: 0,
+      skippedCount: 0,
+      error: "Shopify sync rate limit exceeded. Try again later.",
     };
   }
 
@@ -260,7 +308,7 @@ export async function importShopifyStoreAction(input: {
         stock_quantity: prod.stockQuantity,
         shipping_fee_cents: 0,
         deposit_bps: 0,
-        inspection_hours: 48,
+        inspection_hours: 24,
         availability: "available",
         currency: "usd",
       })

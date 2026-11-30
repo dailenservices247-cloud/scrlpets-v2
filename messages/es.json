@@ -617,7 +617,8 @@
       "business": "Registro de negocio",
       "rescue": "Rescate / refugio",
       "usda": "Licencia USDA",
-      "breed_club": "Membresía de club de raza"
+      "breed_club": "Membresía de club de raza",
+      "transporter": "Transportista de animales"
     },
     "programStatus": {
       "pending": "En revisión",
@@ -660,7 +661,8 @@
       "business": "Registro de negocio",
       "rescue": "Rescate / refugio",
       "usda": "Licencia USDA",
-      "breed_club": "Membresía de club de raza"
+      "breed_club": "Membresía de club de raza",
+      "transporter": "Transportista de animales"
     },
     "reportsHeading": "Denuncias",
     "programsHeading": "Credenciales de programa",
@@ -773,7 +775,8 @@
     "fulfilment": {
       "in_person": "En persona",
       "transported": "Transportado",
-      "shipped": "Enviado"
+      "shipped": "Enviado",
+      "service": "Servicio"
     },
     "disputesHeading": "Disputas",
     "shipmentsHeading": "Envíos con retraso",

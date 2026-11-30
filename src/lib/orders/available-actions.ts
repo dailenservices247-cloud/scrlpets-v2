@@ -10,7 +10,7 @@
  * without a browser, a session, or a row.
  */
 
-export type Fulfilment = "in_person" | "transported" | "shipped";
+export type Fulfilment = "in_person" | "transported" | "shipped" | "service";
 
 export type OrderView = {
   status: string;
@@ -21,6 +21,7 @@ export type OrderView = {
   pickedUpAt: string | null;
   animalReturnedAt: string | null;
   depositCents?: number | null;
+  hasAnimal?: boolean;
 };
 
 export type OrderActionKind =
@@ -31,6 +32,8 @@ export type OrderActionKind =
   | "confirm_pickup"
   | "confirm_handover"
   | "show_handover_code"
+  | "confirm_supply_delivery"
+  | "request_supply_return"
   | "accept_delivery"
   | "dispute"
   | "confirm_animal_returned"
@@ -60,19 +63,43 @@ export function availableActions(order: OrderView, viewerId: string): OrderActio
   if (isBuyer) actions.push("set_delivery_address");
 
   if (isSeller && order.status === "funds_held") {
-    if (order.fulfilment === "in_person") actions.push("mark_dispatched");
+    if (order.fulfilment === "in_person" || order.fulfilment === "service") {
+      actions.push("mark_dispatched");
+    }
     if (order.fulfilment === "shipped") actions.push("record_shipment");
     if (order.fulfilment === "transported") actions.push("confirm_pickup");
   }
 
   // Only in_person ends at a meeting the SELLER attends. On a transported order
-  // the driver enters the code at the door; on a shipped one nobody meets.
+  // the driver enters the code at the door; on a shipped or service order nobody meets.
   if (isSeller && order.status === "dispatched" && order.fulfilment === "in_person") {
     actions.push("confirm_handover");
   }
 
-  if (isBuyer && order.status === "dispatched" && order.fulfilment !== "shipped") {
+  if (
+    isBuyer &&
+    order.status === "dispatched" &&
+    (order.fulfilment === "in_person" || order.fulfilment === "transported")
+  ) {
     actions.push("show_handover_code");
+  }
+
+  if (
+    isBuyer &&
+    order.status === "dispatched" &&
+    order.fulfilment === "shipped" &&
+    order.hasAnimal === false
+  ) {
+    actions.push("confirm_supply_delivery");
+  }
+
+  if (
+    isBuyer &&
+    (order.status === "dispatched" || order.status === "inspection") &&
+    order.fulfilment === "shipped" &&
+    order.hasAnimal === false
+  ) {
+    actions.push("request_supply_return");
   }
 
   if (isBuyer && order.status === "inspection") actions.push("accept_delivery");
@@ -81,7 +108,12 @@ export function availableActions(order: OrderView, viewerId: string): OrderActio
 
   // The definer has no status guard here, only "seller, and not twice". The UI
   // is narrower deliberately: outside a dispute there is nothing being returned.
-  if (isSeller && order.status === "disputed" && order.animalReturnedAt === null) {
+  if (
+    isSeller &&
+    order.status === "disputed" &&
+    order.animalReturnedAt === null &&
+    order.hasAnimal !== false
+  ) {
     actions.push("confirm_animal_returned");
   }
 

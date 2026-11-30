@@ -6,13 +6,18 @@ import {
   isSocialOAuthPlatform,
 } from "@/lib/syndication/oauth-providers";
 import { verifySignedOAuthState } from "@/lib/syndication/oauth-state";
+import { encryptOAuthToken } from "@/lib/security/oauth-token-crypto";
+import { resolveCanonicalSiteOrigin } from "@/lib/security/site-origin";
 
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ platform: string }> },
 ) {
   const { platform } = await context.params;
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? request.nextUrl.origin;
+  const base = resolveCanonicalSiteOrigin({
+    host: request.nextUrl.host,
+    forwardedProto: request.nextUrl.protocol.replace(":", ""),
+  });
 
   if (!isSocialOAuthPlatform(platform)) {
     return NextResponse.redirect(`${base}/settings/connections?oauth_error=invalid_platform`);
@@ -79,8 +84,8 @@ export async function GET(
     target_platform: platform,
     handle: exchanged.token.handle,
     external_id: exchanged.token.externalAccountId,
-    access_token: exchanged.token.accessToken,
-    refresh_token: exchanged.token.refreshToken,
+    access_token: encryptOAuthToken(exchanged.token.accessToken),
+    refresh_token: encryptOAuthToken(exchanged.token.refreshToken),
     expires_at: exchanged.token.expiresAtIso,
   });
 

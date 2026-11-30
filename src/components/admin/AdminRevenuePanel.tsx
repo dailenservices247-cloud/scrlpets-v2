@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { formatPrice } from "@/lib/shop/format";
+import { sanitizeCsvCell } from "@/lib/security/csv-safe";
 import type { AdminFinancialStats } from "@/lib/admin/queries";
 
 export function AdminRevenuePanel({ stats }: { stats: AdminFinancialStats }) {
@@ -45,15 +46,15 @@ export function AdminRevenuePanel({ stats }: { stats: AdminFinancialStats }) {
     ];
 
     const rows = filteredTransactions.map((tx) => [
-      tx.id,
-      `"${(tx.titleSnapshot || "").replace(/"/g, '""')}"`,
-      tx.buyerUsername || "unknown",
-      tx.sellerUsername || "unknown",
-      (tx.amountCents / 100).toFixed(2),
-      (tx.depositCents / 100).toFixed(2),
-      (tx.feeCents / 100).toFixed(2),
-      tx.status,
-      tx.createdAt,
+      sanitizeCsvCell(tx.id),
+      sanitizeCsvCell(tx.titleSnapshot || ""),
+      sanitizeCsvCell(tx.buyerUsername || "unknown"),
+      sanitizeCsvCell(tx.sellerUsername || "unknown"),
+      sanitizeCsvCell((tx.amountCents / 100).toFixed(2)),
+      sanitizeCsvCell((tx.depositCents / 100).toFixed(2)),
+      sanitizeCsvCell((tx.feeCents / 100).toFixed(2)),
+      sanitizeCsvCell(tx.status),
+      sanitizeCsvCell(tx.createdAt),
     ]);
 
     const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -81,7 +82,7 @@ export function AdminRevenuePanel({ stats }: { stats: AdminFinancialStats }) {
           </div>
         </div>
 
-        {/* Escrow Custody */}
+        {/* Held Funds in Custody */}
         <div className="premium-panel flex flex-col justify-between rounded-2xl p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Held Funds in Custody</span>

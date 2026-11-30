@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { runPendingPayouts, runPendingRefunds } from "./payouts";
 import type { PayoutRunResult, RefundRunResult } from "./payouts";
+import { runPendingTipTransfers, type TipTransferRunResult } from "./tip-transfers";
 
 /**
  * The scheduled tick: everything that has to happen without a human present.
@@ -22,11 +23,15 @@ export type CronRunResult = {
   overdueShipments: number;
   refunds: RefundRunResult;
   payouts: PayoutRunResult;
+  ghostBookingsExpired?: number;
+  unpaidCartOrdersExpired?: number;
+  tipTransfers?: TipTransferRunResult;
   errors: CronJobError[];
 };
 
 const EMPTY_REFUNDS: RefundRunResult = { attempted: 0, refunded: 0, blocked: [] };
 const EMPTY_PAYOUTS: PayoutRunResult = { attempted: 0, paid: 0, failed: [] };
+const EMPTY_TIPS: TipTransferRunResult = { attempted: 0, transferred: 0, failed: [] };
 
 async function isolate<T>(
   job: string,
@@ -76,12 +81,37 @@ export async function runScheduledJobs(): Promise<CronRunResult> {
   const payouts = await isolate("payouts", errors, EMPTY_PAYOUTS, runPendingPayouts);
 
   // 4. Read-only. Surfaces shipped orders stuck at `dispatched`, which is what
-  //    the admin queue acts on — there is no carrier webhook to close them.
+  //    the admin queue acts on — carrier webhooks or admin confirmation close them.
   const overdueShipments = await isolate("overdue_shipments", errors, 0, async () => {
     const { data, error } = await supabase.rpc("overdue_shipments");
     if (error) throw new Error(error.message);
     return (data as unknown[] | null)?.length ?? 0;
   });
 
-  return { inspectionsReleased, overdueShipments, refunds, payouts, errors };
+  // 5. Ghost booking & unpaid cart order cleanup (restores reserved stock cleanly).
+  const ghostBookingsExpired = await isolate("ghost_bookings", errors, 0, async () => {
+    const { data, error } = await supabase.rpc("expire_ghost_service_bookings");
+    if (error) throw new Error(error.message);
+    return typeof data === "number" ? data : 0;
+  });
+
+  const unpaidCartOrdersExpired = await isolate("unpaid_cart_orders", errors, 0, async () => {
+    const { data, error } = await supabase.rpc("expire_unpaid_cart_orders");
+    if (error) throw new Error(error.message);
+    return typeof data === "number" ? data : 0;
+  });
+
+  // 6. Retry pending creator tip transfers where Connect onboarding caught up.
+  const tipTransfers = await isolate("tip_transfers", errors, EMPTY_TIPS, runPendingTipTransfers);
+
+  return {
+    inspectionsReleased,
+    overdueShipments,
+    refunds,
+    payouts,
+    ghostBookingsExpired,
+    unpaidCartOrdersExpired,
+    tipTransfers,
+    errors,
+  };
 }

@@ -44,6 +44,8 @@ export type CartSellerGroup = {
 export type CartSummary = {
   items: CartItemView[];
   groups: CartSellerGroup[];
+  staleItems?: { id: string; title: string }[];
+  hasMixedCurrencies?: boolean;
   itemCount: number;
   subtotalCents: number;
   estimatedShippingCents: number;
@@ -154,6 +156,8 @@ export async function getMyCart(): Promise<CartSummary> {
   const empty: CartSummary = {
     items: [],
     groups: [],
+    staleItems: [],
+    hasMixedCurrencies: false,
     itemCount: 0,
     subtotalCents: 0,
     estimatedShippingCents: 0,
@@ -178,13 +182,19 @@ export async function getMyCart(): Promise<CartSummary> {
   if (error || !data) return empty;
 
   const items: CartItemView[] = [];
+  const staleItems: { id: string; title: string }[] = [];
   for (const row of data as unknown as CartJoinRow[]) {
     const listing = unwrap(row.listings);
-    if (!listing || listing.deleted_at || listing.creature_id) continue;
-    if (listing.availability !== "available") continue;
+    if (!listing || listing.deleted_at || listing.creature_id || listing.availability !== "available") {
+      staleItems.push({ id: row.id, title: listing?.title ?? "Unavailable listing" });
+      continue;
+    }
 
     const variant = unwrap(row.listing_variants);
-    if (row.variant_id && (!variant || !variant.active)) continue;
+    if (row.variant_id && (!variant || !variant.active)) {
+      staleItems.push({ id: row.id, title: `${listing.title} (unavailable option)` });
+      continue;
+    }
 
     const profile = unwrap(listing.profiles);
     const brand = unwrap(listing.brands);
@@ -215,6 +225,7 @@ export async function getMyCart(): Promise<CartSummary> {
   }
 
   const bySeller = new Map<string, CartSellerGroup>();
+  let hasMixedCurrencies = false;
   for (const item of items) {
     const existing = bySeller.get(item.sellerId);
     if (!existing) {
@@ -228,6 +239,9 @@ export async function getMyCart(): Promise<CartSummary> {
         currency: item.currency,
       });
     } else {
+      if (existing.currency.toLowerCase() !== item.currency.toLowerCase()) {
+        hasMixedCurrencies = true;
+      }
       existing.items.push(item);
       existing.subtotalCents += item.lineTotalCents;
       existing.shippingCents = Math.max(existing.shippingCents, item.shippingFeeCents);
@@ -244,6 +258,8 @@ export async function getMyCart(): Promise<CartSummary> {
   return {
     items,
     groups,
+    staleItems,
+    hasMixedCurrencies,
     itemCount,
     subtotalCents,
     estimatedShippingCents,

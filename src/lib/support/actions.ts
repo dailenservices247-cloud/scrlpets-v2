@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { SUPPORT_CATEGORIES } from "./categories";
 import { sendSupportConfirmation } from "./email";
 
@@ -64,6 +65,9 @@ export async function submitSupportTicket(
   const email = user?.email ?? String(formData.get("email") ?? "").trim();
   if (!EMAIL.test(email) || email.length > 320) return { ok: false, error: "email" };
 
+  const rl = await enforceRateLimit(`support:${user?.id ?? email.toLowerCase()}`, 5, 3600);
+  if (!rl.allowed) return { ok: false, error: "rate_limited" };
+
   const id = crypto.randomUUID();
   const { error } = await supabase.from("support_tickets").insert({
     id,
@@ -76,9 +80,6 @@ export async function submitSupportTicket(
   });
   if (error) return { ok: false, error: "submit_failed" };
 
-  // ponytail: no rate limit. Nothing stops a guest filing tickets in a loop —
-  // the table has no per-email/IP throttle and adding one needs a migration
-  // this lane does not own. Add a DB-side rate check if the queue gets flooded.
   const reference = id.slice(0, 8).toUpperCase();
   const { sent } = await sendSupportConfirmation({ reference, name, email, subject });
   return { ok: true, reference, emailSent: sent, sentTo: email };

@@ -39,9 +39,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', buyer, 'role', 'authenticated')::text, true);
   perform set_config('role', 'authenticated', true);
 
-  insert into public.service_bookings (service_id, provider_id, buyer_id, quoted_price_cents, deposit_cents, scheduled_date, tier_name, status)
-  values (svc, seller, buyer, 15000, 4000, (current_date + interval '4 days')::date, 'Deluxe Spa', 'requested')
-  returning id into bk;
+  bk := public.request_service_booking(svc, null, (current_date + interval '4 days')::date, null, null, null);
 
   perform set_config('request.jwt.claims', json_build_object('sub', seller, 'role', 'authenticated')::text, true);
   perform public.transition_service_booking(bk, 'accepted', 16000, 'Confirmed deluxe slot');

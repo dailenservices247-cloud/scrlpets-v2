@@ -75,7 +75,7 @@ export async function POST(request: Request) {
   }
 
   const inspectionHours =
-    (order as { inspection_hours?: number | null }).inspection_hours ?? 72;
+    (order as { inspection_hours?: number | null }).inspection_hours ?? 24;
 
   // Format notification body based on event
   let messageBody = "";

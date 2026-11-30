@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { ShieldCheck, Clock, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { acceptDelivery } from "@/lib/orders/actions";
+import {
+  DEFAULT_INSPECTION_HOURS,
+  formatInspectionWindowHeading,
+} from "@/lib/orders/inspection";
 
 export type OrderInspectionBannerProps = {
   orderId: string;
@@ -101,16 +105,15 @@ export function OrderInspectionBanner({
           </span>
           <div>
             <h2 className="text-sm font-semibold tracking-tight text-foreground">
-              {isBuyer
-                ? "72-Hour Post-Delivery Veterinary Welfare & Inspection Window"
-                : isSeller
-                  ? "72-Hour Buyer Veterinary Inspection Window Active"
-                  : isTransporter
-                    ? "Handover Verified — In Buyer Inspection"
-                    : "72-Hour Inspection Window Active"}
+              {isTransporter
+                ? "Handover Verified — In Buyer Inspection"
+                : formatInspectionWindowHeading(
+                    inspectionHours,
+                    isBuyer ? "buyer" : isSeller ? "seller" : "viewer",
+                  )}
             </h2>
             <p className="text-micro text-muted-foreground">
-              {inspectionHours || 72}-Hour Held Payment Guarantee Protection Window
+              {inspectionHours || DEFAULT_INSPECTION_HOURS}-Hour Held Payment Guarantee Protection Window
             </p>
           </div>
         </div>

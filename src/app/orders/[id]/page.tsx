@@ -56,7 +56,7 @@ export default async function OrderPage({
     id: string;
     title_snapshot: string | null;
     status: string;
-    fulfilment: "in_person" | "transported" | "shipped";
+    fulfilment: "in_person" | "transported" | "shipped" | "service";
     buyer_id: string;
     seller_id: string;
     transporter_id: string | null;
@@ -81,17 +81,26 @@ export default async function OrderPage({
   const isSeller = user.id === order.seller_id;
   const isTransporter = Boolean(order.transporter_id && user.id === order.transporter_id);
 
-  const [messages, dossier, reviewableHandovers, welfareLogs, orderItemsRes] = await Promise.all([
-    getOrderThread(id),
-    getOrderCounterpartyDossier(id),
-    isBuyer ? getReviewableHandovers() : Promise.resolve([]),
-    order.fulfilment === "transported" ? getTransportWelfareLogs(id) : Promise.resolve([]),
-    supabase
-      .from("order_items")
-      .select("id,title_snapshot,variant_title_snapshot,quantity,unit_price_cents,line_total_cents")
-      .eq("order_id", id)
-      .order("created_at", { ascending: true }),
-  ]);
+  const [messages, dossier, reviewableHandovers, welfareLogs, orderItemsRes, listingRes] =
+    await Promise.all([
+      getOrderThread(id),
+      getOrderCounterpartyDossier(id),
+      isBuyer ? getReviewableHandovers() : Promise.resolve([]),
+      order.fulfilment === "transported" ? getTransportWelfareLogs(id) : Promise.resolve([]),
+      supabase
+        .from("order_items")
+        .select("id,title_snapshot,variant_title_snapshot,quantity,unit_price_cents,line_total_cents")
+        .eq("order_id", id)
+        .order("created_at", { ascending: true }),
+      order.listing_id
+        ? supabase.from("listings").select("creature_id").eq("id", order.listing_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+
+  const hasAnimal =
+    order.fulfilment !== "service" &&
+    (Boolean((listingRes.data as { creature_id: string | null } | null)?.creature_id) ||
+      (orderItemsRes.data ?? []).length === 0);
 
   const orderItems = (orderItemsRes.data ?? []) as {
     id: string;
@@ -302,6 +311,7 @@ export default async function OrderPage({
             pickedUpAt: order.picked_up_at,
             animalReturnedAt: order.animal_returned_at,
             depositCents: order.deposit_cents,
+            hasAnimal,
           }}
           viewerId={user.id}
         />

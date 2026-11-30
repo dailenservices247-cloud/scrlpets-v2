@@ -93,13 +93,8 @@ describe("Service Booking Server Actions", () => {
     mockSendMessage.mockResolvedValue({ ok: true });
   });
 
-  it("persists to service_bookings and sends Deal Room request message", async () => {
-    const insertSingle = vi.fn().mockResolvedValue({
-      data: { id: "booking-1" },
-      error: null,
-    });
-    const insertSelect = vi.fn(() => ({ single: insertSingle }));
-    const insertBooking = vi.fn(() => ({ select: insertSelect }));
+  it("calls request_service_booking RPC with server pricing and sends Deal Room request message", async () => {
+    mockRpc.mockResolvedValueOnce({ data: "booking-1", error: null });
 
     mockFrom.mockImplementation((table: string) => {
       if (table === "services") {
@@ -131,7 +126,16 @@ describe("Service Booking Server Actions", () => {
         };
       }
       if (table === "service_bookings") {
-        return { insert: insertBooking };
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: { quoted_price_cents: 25000, deposit_cents: 5000 },
+                error: null,
+              }),
+            }),
+          }),
+        };
       }
       throw new Error(`Unexpected table ${table}`);
     });
@@ -139,7 +143,7 @@ describe("Service Booking Server Actions", () => {
     const { requestServiceBooking } = await import("@/lib/services/actions");
     const res = await requestServiceBooking("svc-1", {
       tierName: "Full Conditioning Camp",
-      tierPriceCents: 25000,
+      tierPriceCents: 1, // Deliberately untrusted client hint; DB RPC derives tier price
       preferredDate: "2026-12-01",
       preferredTimeWindow: "Morning (8am - 12pm)",
       creatureName: "Thor",
@@ -153,18 +157,14 @@ describe("Service Booking Server Actions", () => {
       bookingId: "booking-1",
     });
 
-    expect(insertBooking).toHaveBeenCalledWith(
+    expect(mockRpc).toHaveBeenCalledWith(
+      "request_service_booking",
       expect.objectContaining({
-        service_id: "svc-1",
-        provider_id: "provider-1",
-        buyer_id: "buyer-1",
-        conversation_id: "conv-1",
-        tier_name: "Full Conditioning Camp",
-        quoted_price_cents: 25000,
-        deposit_cents: 5000,
-        scheduled_date: "2026-12-01",
-        creature_name: "Thor",
-        status: "requested",
+        target_service: "svc-1",
+        selected_tier: "Full Conditioning Camp",
+        scheduled_for: "2026-12-01",
+        preferred_window: "Morning (8am - 12pm)",
+        subject_name: "Thor",
       }),
     );
     expect(mockSendMessage).toHaveBeenCalledWith(

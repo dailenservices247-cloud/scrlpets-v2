@@ -49,7 +49,9 @@ type StripeEvent = {
       status?: string | null;
       payment_status?: string | null;
       amount_received?: number;
+      amount_refunded?: number;
       amount?: number;
+      total_details?: { amount_tax?: number | null } | null;
       payment_intent?: string | { id?: string } | null;
       subscription?: string | { id?: string } | null;
       client_reference_id?: string | null;
@@ -213,6 +215,47 @@ export async function handleStripeWebhook(
     return { status: 200, body: { received: true } };
   }
 
+  if (event.type === "charge.dispute.closed") {
+    const orderId = object.metadata?.order_id ?? null;
+    const paymentIntentId =
+      typeof object.payment_intent === "string"
+        ? object.payment_intent
+        : (object.payment_intent?.id ?? null);
+
+    if (!orderId && !paymentIntentId) {
+      return { status: 200, body: { received: true, ignored: "missing_dispute_target" } };
+    }
+
+    const { error } = await supabase.rpc("resolve_order_dispute_webhook", {
+      target_order: orderId,
+      payment_intent_id: paymentIntentId,
+      dispute_id: object.id,
+      outcome: object.status === "won" ? "won" : "lost",
+    });
+    if (error) return { status: 500, body: { error: "dispute_resolution_failed" } };
+    return { status: 200, body: { received: true } };
+  }
+
+  if (event.type === "charge.refunded") {
+    const orderId = object.metadata?.order_id ?? null;
+    const paymentIntentId =
+      typeof object.payment_intent === "string"
+        ? object.payment_intent
+        : (object.payment_intent?.id ?? null);
+
+    if (!orderId && !paymentIntentId) {
+      return { status: 200, body: { received: true, ignored: "missing_refund_target" } };
+    }
+
+    const { error } = await supabase.rpc("record_external_stripe_refund", {
+      target_order: orderId,
+      payment_intent_id: paymentIntentId,
+      refunded_cents: object.amount_refunded ?? 0,
+    });
+    if (error) return { status: 500, body: { error: "external_refund_write_failed" } };
+    return { status: 200, body: { received: true } };
+  }
+
   // ------------------------------------------------------------- connect
   if (event.type === "account.updated") {
     const profileId = object.metadata?.profile_id;
@@ -256,6 +299,13 @@ export async function handleStripeWebhook(
   if (event.type === "checkout.session.completed") {
     if (object.payment_status === "unpaid") {
       return { status: 200, body: { received: true, ignored: "unpaid" } };
+    }
+    const taxAmount = object.total_details?.amount_tax ?? 0;
+    if (object.metadata?.order_id && taxAmount > 0) {
+      await supabase.rpc("record_order_tax", {
+        target_order: object.metadata.order_id,
+        amount_tax: taxAmount,
+      });
     }
     const subscriptionId =
       typeof object.subscription === "string"

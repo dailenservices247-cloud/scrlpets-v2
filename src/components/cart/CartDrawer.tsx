@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { computeBuyerProtectionPreview } from "@/lib/payments/fee-preview";
+import { startOrderCheckoutSession } from "@/lib/payments/actions";
 import { formatPrice } from "@/lib/shop/format";
 import {
   checkoutCart,
@@ -200,13 +202,26 @@ export function CartWorkspace({
   onNavigate?: () => void;
 }) {
   const router = useRouter();
+  const [prevCart, setPrevCart] = useState(initialCart);
   const [items, setItems] = useState<CartItemView[]>(initialCart.items);
+  const [staleItems, setStaleItems] = useState<{ id: string; title: string }[]>(
+    initialCart.staleItems ?? [],
+  );
+  if (prevCart !== initialCart) {
+    setPrevCart(initialCart);
+    setItems(initialCart.items);
+    setStaleItems(initialCart.staleItems ?? []);
+  }
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const groups = groupCartItemsBySeller(items, "shipped");
   const totals = calculateCartTotals(items, "shipped");
   const currency = items[0]?.currency ?? initialCart.currency;
+  const hasMixedCurrency = groups.some((g) => {
+    const curSet = new Set(g.items.map((it) => it.currency.toLowerCase()));
+    return curSet.size > 1;
+  });
 
   function handleQtyChange(itemId: string, nextQty: number) {
     setError(null);
@@ -275,6 +290,49 @@ export function CartWorkspace({
       {error && (
         <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive" role="alert">
           {error}
+        </p>
+      )}
+
+      {staleItems.length > 0 && (
+        <div
+          className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs"
+          data-testid="cart-stale-items-notice"
+        >
+          <p className="font-semibold text-foreground">
+            {staleItems.length} unavailable item{staleItems.length === 1 ? "" : "s"} in your saved cart
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {staleItems.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-2">
+                <span className="truncate text-muted-foreground">{s.title}</span>
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => {
+                    startTransition(async () => {
+                      const res = await removeCartItem(s.id);
+                      if (res.ok) {
+                        setStaleItems((prev) => prev.filter((x) => x.id !== s.id));
+                        router.refresh();
+                      }
+                    });
+                  }}
+                  className="shrink-0 font-semibold text-brand-link underline"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {hasMixedCurrency && (
+        <p
+          className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+          role="alert"
+        >
+          Items from the same seller must share a single currency before checkout.
         </p>
       )}
 
@@ -456,6 +514,8 @@ export function CartCheckoutForm({
           delivery_address_required: "Delivery address is required for shipped orders.",
           delivery_contact_required: "Recipient contact is required for shipped orders.",
           local_pickup_unavailable: "Local pickup is not available for every item in your cart.",
+          mixed_currency_not_supported:
+            "Items from the same seller must use one matching currency.",
           cart_empty: "Your cart is empty.",
         };
         const hit = Object.keys(named).find((k) => res.error.includes(k));
@@ -464,6 +524,11 @@ export function CartCheckoutForm({
       }
 
       if (res.orderIds.length === 1) {
+        const stripeSession = await startOrderCheckoutSession(res.orderIds[0], "full");
+        if (stripeSession.ok) {
+          window.location.assign(stripeSession.checkoutUrl);
+          return;
+        }
         router.push(`/orders/${res.orderIds[0]}`);
       } else {
         router.push("/orders");
@@ -630,10 +695,16 @@ export function CartCheckoutForm({
         <div className="flex items-start gap-2 rounded-xl border border-secondary/30 bg-secondary/10 p-2.5 text-micro text-secondary-foreground">
           <ShieldCheck className="size-4 shrink-0 mt-0.5" aria-hidden />
           <span>
-            Covered by Scrlpets Buyer Protection &amp; Held Payment. Funds stay protected until delivery verification.
+            Includes buyer protection ({formatPrice(computeBuyerProtectionPreview(totals.subtotalCents).feeCents, cart.currency)} est. fee — 3% capped at $150 per order). Funds stay held until delivery verification.
           </span>
         </div>
       </section>
+
+      {cart.hasMixedCurrencies && (
+        <p className="text-sm text-destructive" role="alert">
+          Items from the same seller must use a single matching currency before checkout.
+        </p>
+      )}
 
       {!paymentsEnabled && (
         <p className="text-sm text-muted-foreground" data-testid="cart-checkout-payments-off">
@@ -650,7 +721,12 @@ export function CartCheckoutForm({
       <Button
         type="submit"
         className="w-full min-h-11 font-semibold"
-        disabled={isPending || !paymentsEnabled || cart.items.length === 0}
+        disabled={
+          isPending ||
+          !paymentsEnabled ||
+          cart.items.length === 0 ||
+          Boolean(cart.hasMixedCurrencies)
+        }
         data-testid="cart-checkout-submit"
       >
         {isPending ? "Creating Order..." : "Place Cart Order"}

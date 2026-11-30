@@ -52,9 +52,11 @@ const TABS: { id: AdminTabId; label: string; icon: typeof Activity }[] = [
 export function AdminNav({
   activeTab,
   badges = {},
+  allowedTabs,
 }: {
   activeTab: AdminTabId;
   badges?: AdminNavBadgeCounts;
+  allowedTabs?: AdminTabId[];
 }) {
   const [currentTime, setCurrentTime] = useState("");
 
@@ -125,7 +127,7 @@ export function AdminNav({
 
       {/* Tabs Navigation */}
       <nav className="mt-3 flex gap-1.5 overflow-x-auto pb-1" aria-label="Admin Sections">
-        {TABS.map((tab) => {
+        {TABS.filter((tab) => !allowedTabs || allowedTabs.includes(tab.id)).map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           const badge = getBadgeCount(tab.id);

@@ -14,7 +14,7 @@ import {
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { PostForm } from "./PostForm";
 import { ListingForm } from "./ListingForm";
 import { GoLiveForm } from "@/components/watch/GoLiveForm";
@@ -77,11 +77,16 @@ export function ComposerTabs({
   groups?: MyGroup[];
   activeBrandId?: string | null;
 }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const tab = normalizeMode(
+  const urlTab = normalizeMode(
     searchParams.get("mode") ?? searchParams.get("type") ?? searchParams.get("kind"),
   );
+  const [tab, setTab] = useState<Mode>(urlTab);
+  const [prevUrlTab, setPrevUrlTab] = useState<Mode>(urlTab);
+  if (urlTab !== prevUrlTab) {
+    setPrevUrlTab(urlTab);
+    setTab(urlTab);
+  }
   const initialMediaFocus = searchParams.get("media") === "1";
   const initialTagFocus = searchParams.get("tag") === "animal";
   // ?brand= (set by createBrand's redirect) preselects that brand and flips identity to Brand;
@@ -124,9 +129,12 @@ export function ComposerTabs({
 
   function selectMode(next: string) {
     const mode = normalizeMode(next);
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("mode", mode);
-    router.replace(`/compose?${params.toString()}`, { scroll: false });
+    setTab(mode);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      params.set("mode", mode);
+      window.history.replaceState(window.history.state, "", `/compose?${params.toString()}`);
+    }
   }
 
   function handleSetPostingAs(next: PostingAs) {

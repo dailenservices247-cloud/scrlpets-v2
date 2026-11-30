@@ -2,9 +2,11 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { AppPage } from "@/components/app/AppPage";
 import { SupportForm } from "@/components/support/SupportForm";
+import { AppealForm } from "@/components/support/AppealForm";
 import { getSessionUser } from "@/lib/auth/session";
 import { getProfileById } from "@/lib/profiles/queries";
 import { isSupportEmailConfigured } from "@/lib/support/email";
+import { getMyModerationAppeals } from "@/lib/moderation/appeals";
 
 // Reads the session to prefill and to link the ticket to a profile.
 export const dynamic = "force-dynamic";
@@ -17,7 +19,10 @@ export const metadata = {
 export default async function SupportPage() {
   const t = await getTranslations("support");
   const user = await getSessionUser();
-  const profile = user ? await getProfileById(user.id) : null;
+  const [profile, myAppeals] = await Promise.all([
+    user ? getProfileById(user.id) : Promise.resolve(null),
+    user ? getMyModerationAppeals() : Promise.resolve([]),
+  ]);
   const emailConfigured = isSupportEmailConfigured();
 
   return (
@@ -58,6 +63,12 @@ export default async function SupportPage() {
           defaultEmail={user?.email ?? ""}
         />
       </section>
+
+      {user && (
+        <section className="mt-5 px-4">
+          <AppealForm initialAppeals={myAppeals} />
+        </section>
+      )}
 
       <section className="mt-6 px-4 pb-4">
         <p className="text-sm leading-6 text-muted-foreground">

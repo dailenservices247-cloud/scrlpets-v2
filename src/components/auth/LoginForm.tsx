@@ -14,6 +14,11 @@ import {
 } from "@/lib/auth/errors";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password";
 import { signUpWithPassword } from "@/lib/auth/signup";
+import {
+  checkEmailLockout,
+  clearEmailLockout,
+  signInWithLockoutGuard,
+} from "@/lib/auth/signin";
 import { capture } from "@/lib/analytics";
 import { FUNNEL_EVENTS } from "@/lib/analytics/events";
 import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
@@ -188,57 +193,32 @@ export function LoginForm({
       return;
     }
 
-    // The lockout is checked BEFORE the attempt so a locked account is told
-    // the truth instead of a "wrong password" no retry can fix.
-    //
-    // ponytail: the check is a client call to a SECURITY DEFINER function, so
-    // a scripted client can skip it and keep guessing — Supabase's own
-    // per-IP sign-in rate limit is the backstop there. Closing that gap means
-    // proxying sign-in through a server action or an auth hook; the counter
-    // this reads is already server-owned and would not change.
-    const { data: locked } = await supabase.rpc("is_locked_out", {
-      target_email: email,
-    });
-    if (locked) {
+    try {
+      const result = await signInWithLockoutGuard({
+        email,
+        password,
+        captchaToken,
+      });
+      spendCaptchaToken();
+      if (!result.ok) {
+        if (result.awaitingVerification) {
+          setAwaitingVerification(true);
+          return;
+        }
+        setError(result.error);
+        return;
+      }
+      persistRememberedEmail(email);
+      capture(FUNNEL_EVENTS.signedIn, { method: "password" });
+
+      navigateAfterAuth(
+        result.requiresMfa ? `/two-factor?next=${encodeURIComponent(nextPath)}` : nextPath,
+      );
+    } catch {
+      setError("unknown");
+    } finally {
       setBusy(false);
-      setError("locked_out");
-      return;
     }
-
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-      options: { captchaToken: captchaToken ?? undefined },
-    });
-    setBusy(false);
-    spendCaptchaToken();
-    if (signInError) {
-      const key = authErrorKey(signInError.message);
-      // Unconfirmed accounts get the pending/resend screen, not a dead end —
-      // and no failure is recorded, because their password was not the problem.
-      if (key === "email_not_confirmed") {
-        setAwaitingVerification(true);
-        return;
-      }
-      if (key === "invalid_credentials") {
-        await supabase.rpc("record_login_failure", { target_email: email });
-        // That failure may be the one that trips the lock. Say so now rather
-        // than after another wasted attempt.
-        const { data: nowLocked } = await supabase.rpc("is_locked_out", {
-          target_email: email,
-        });
-        setError(nowLocked ? "locked_out" : key);
-        return;
-      }
-      setError(key);
-      return;
-    }
-    // A good login un-sticks the counter.
-    await supabase.rpc("clear_login_failures", { target_email: email });
-    persistRememberedEmail(email);
-    capture(FUNNEL_EVENTS.signedIn, { method: "password" });
-
-    navigateAfterAuth(nextPath);
   }
 
   async function resendVerification() {
@@ -269,13 +249,7 @@ export function LoginForm({
     setError(null);
     setBusy(true);
 
-    // The same lockout the password path respects. Owning the inbox is strong
-    // proof, but it is not a reason to open a second door while the first is
-    // still bolted — that is the decision Dailen made when he declined the
-    // bypass.
-    const { data: locked } = await supabase.rpc("is_locked_out", {
-      target_email: email,
-    });
+    const locked = await checkEmailLockout(email);
     if (locked) {
       setBusy(false);
       setError("locked_out");
@@ -326,7 +300,7 @@ export function LoginForm({
       setError(key === "rate_limited" ? key : "code_invalid");
       return;
     }
-    await supabase.rpc("clear_login_failures", { target_email: email });
+    await clearEmailLockout(email);
     persistRememberedEmail(email);
     capture(FUNNEL_EVENTS.signedIn, { method: "email_code" });
     navigateAfterAuth(nextPath);

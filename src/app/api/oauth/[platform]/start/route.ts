@@ -6,6 +6,7 @@ import {
   isSocialOAuthPlatform,
 } from "@/lib/syndication/oauth-providers";
 import { createSignedOAuthState } from "@/lib/syndication/oauth-state";
+import { resolveCanonicalSiteOrigin } from "@/lib/security/site-origin";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -15,7 +16,10 @@ export async function GET(
   context: { params: Promise<{ platform: string }> },
 ) {
   const { platform } = await context.params;
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? request.nextUrl.origin;
+  const base = resolveCanonicalSiteOrigin({
+    host: request.nextUrl.host,
+    forwardedProto: request.nextUrl.protocol.replace(":", ""),
+  });
 
   if (!isSocialOAuthPlatform(platform)) {
     return NextResponse.redirect(`${base}/settings/connections?oauth_error=invalid_platform`);

@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { suspendAccount, reactivateAccount, togglePlatformRole } from "@/lib/admin/actions";
 import type { AdminUserRow } from "@/lib/admin/queries";
+import type { PlatformRoleName } from "@/lib/verification/queries";
 
 export function UserManagementPanel({ initialUsers }: { initialUsers: AdminUserRow[] }) {
   const router = useRouter();
@@ -28,7 +29,7 @@ export function UserManagementPanel({ initialUsers }: { initialUsers: AdminUserR
   const [activeDialog, setActiveDialog] = useState<{
     type: "suspend" | "reactivate" | "role";
     user: AdminUserRow | null;
-    roleTarget?: "admin" | "moderator";
+    roleTarget?: PlatformRoleName;
     roleGrant?: boolean;
   } | null>(null);
 
@@ -186,8 +187,11 @@ export function UserManagementPanel({ initialUsers }: { initialUsers: AdminUserR
         ) : (
           <div className="divide-y divide-border/50">
             {filteredUsers.map((u) => {
-              const isAdmin = u.roles.includes("admin");
+              const isAdmin = u.roles.includes("admin") || u.roles.includes("super_admin");
               const isModerator = u.roles.includes("moderator");
+              const isFinance = u.roles.includes("finance_adjudicator");
+              const isVerifier = u.roles.includes("verification_reviewer");
+              const isSupport = u.roles.includes("support_agent");
               const isSuspended = u.status === "suspended";
 
               return (
@@ -257,6 +261,21 @@ export function UserManagementPanel({ initialUsers }: { initialUsers: AdminUserR
                       {isModerator && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/15 px-2 py-0.5 font-mono text-micro font-semibold text-accent">
                           MOD
+                        </span>
+                      )}
+                      {isFinance && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-micro font-semibold text-emerald-700 dark:text-emerald-300">
+                          FINANCE
+                        </span>
+                      )}
+                      {isVerifier && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 font-mono text-micro font-semibold text-sky-700 dark:text-sky-300">
+                          VERIFIER
+                        </span>
+                      )}
+                      {isSupport && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-mono text-micro font-semibold text-amber-700 dark:text-amber-300">
+                          SUPPORT
                         </span>
                       )}
                       {u.roles.includes("breeder") && (
@@ -340,27 +359,37 @@ export function UserManagementPanel({ initialUsers }: { initialUsers: AdminUserR
                         {isAdmin ? "-Admin" : "+Admin"}
                       </button>
 
-                      {/* Moderator Toggle */}
-                      <button
-                        onClick={() => {
-                          setActionError(null);
-                          setActiveDialog({
-                            type: "role",
-                            user: u,
-                            roleTarget: "moderator",
-                            roleGrant: !isModerator,
-                          });
-                        }}
-                        className={cn(
-                          "rounded-lg border px-2 py-1 text-micro font-mono transition",
-                          isModerator
-                            ? "border-purple-500/40 text-purple-600 hover:bg-purple-500/10 dark:text-purple-400"
-                            : "border-border/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                        )}
-                        title={isModerator ? "Revoke Mod Role" : "Grant Mod Role"}
-                      >
-                        {isModerator ? "-Mod" : "+Mod"}
-                      </button>
+                      {/* Scoped Staff Toggles */}
+                      {(
+                        [
+                          ["moderator", isModerator, "Mod"],
+                          ["finance_adjudicator", isFinance, "Finance"],
+                          ["verification_reviewer", isVerifier, "Verifier"],
+                          ["support_agent", isSupport, "Support"],
+                        ] as [PlatformRoleName, boolean, string][]
+                      ).map(([rName, active, shortLabel]) => (
+                        <button
+                          key={rName}
+                          onClick={() => {
+                            setActionError(null);
+                            setActiveDialog({
+                              type: "role",
+                              user: u,
+                              roleTarget: rName,
+                              roleGrant: !active,
+                            });
+                          }}
+                          className={cn(
+                            "rounded-lg border px-2 py-1 text-micro font-mono transition",
+                            active
+                              ? "border-purple-500/40 text-purple-600 hover:bg-purple-500/10 dark:text-purple-400"
+                              : "border-border/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                          )}
+                          title={`${active ? "Revoke" : "Grant"} ${shortLabel} Role`}
+                        >
+                          {active ? `-${shortLabel}` : `+${shortLabel}`}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </div>

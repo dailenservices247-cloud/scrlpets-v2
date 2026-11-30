@@ -90,7 +90,7 @@ begin
   perform set_config('role', 'postgres', true);
   update public.orders set deposit_cents = 20000, status = 'inspection' where id = ord;
   perform set_config('request.jwt.claims',
-    json_build_object('sub', '911e7e22-0eae-437f-b402-2d7fdd6f630f', 'role', 'authenticated')::text, true);
+    json_build_object('sub', '911e7e22-0eae-437f-b402-2d7fdd6f630f', 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform set_config('role', 'authenticated', true);
   perform public.settle_order(ord, 'wrong_animal', 'probe');
   perform set_config('role', 'postgres', true);
@@ -109,7 +109,7 @@ begin
   values (buyer, seller, lst, 100000, 20000, 300, 300, 3000, 3000, 'inspection')
   returning id into ord;
   perform set_config('request.jwt.claims',
-    json_build_object('sub', '911e7e22-0eae-437f-b402-2d7fdd6f630f', 'role', 'authenticated')::text, true);
+    json_build_object('sub', '911e7e22-0eae-437f-b402-2d7fdd6f630f', 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform set_config('role', 'authenticated', true);
   perform public.settle_order(ord, 'refusal_no_cause', 'probe');
   perform set_config('role', 'postgres', true);
@@ -136,7 +136,7 @@ begin
   values (buyer, seller, lst, 100000, 300, 300, 3000, 3000, 'disputed')
   returning id into ord;
   perform set_config('request.jwt.claims',
-    json_build_object('sub', '911e7e22-0eae-437f-b402-2d7fdd6f630f', 'role', 'authenticated')::text, true);
+    json_build_object('sub', '911e7e22-0eae-437f-b402-2d7fdd6f630f', 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform set_config('role', 'authenticated', true);
   perform public.settle_order(ord, 'guarantee_not_covered', 'probe');
   perform set_config('role', 'postgres', true);

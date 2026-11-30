@@ -114,9 +114,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', buyer, 'role', 'authenticated')::text, true);
   perform set_config('role', 'authenticated', true);
 
-  insert into public.service_bookings (service_id, provider_id, buyer_id, quoted_price_cents, deposit_cents, scheduled_date, creature_name, status)
-  values (svc, seller, buyer, 12000, 3000, (current_date + interval '5 days')::date, 'Rex', 'requested')
-  returning id into bk;
+  bk := public.request_service_booking(svc, null, (current_date + interval '5 days')::date, null, 'Rex', null);
 
   begin
     perform public.transition_service_booking(bk, 'accepted', null, null);

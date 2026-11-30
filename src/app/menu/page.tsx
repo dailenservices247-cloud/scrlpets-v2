@@ -10,7 +10,7 @@ import { getSessionUser } from "@/lib/auth/session";
 import { getProfileById } from "@/lib/profiles/queries";
 import { getMyBrands } from "@/lib/brands/queries";
 import { getActivePersonaBrandId } from "@/lib/brands/persona-actions";
-import { isPlatformAdmin } from "@/lib/verification/queries";
+import { getPlatformStaffAccess } from "@/lib/verification/queries";
 import { isTransporter } from "@/lib/nav/operator";
 
 export default async function MenuPage() {
@@ -19,14 +19,15 @@ export default async function MenuPage() {
   const locale = resolveLocale(store.get(LOCALE_COOKIE)?.value);
   const prefs = parsePreferencesCookie(store.get(PREFERENCES_COOKIE)?.value);
 
-  const [profile, viewerIsAdmin, viewerIsTransporter, brands, activeBrandId] =
+  const [profile, staffAccess, viewerIsTransporter, brands, activeBrandId] =
     await Promise.all([
       user ? getProfileById(user.id) : Promise.resolve(null),
-      user ? isPlatformAdmin() : Promise.resolve(false),
+      user ? getPlatformStaffAccess() : Promise.resolve(null),
       user ? isTransporter(user.id) : Promise.resolve(false),
       user ? getMyBrands(user.id) : Promise.resolve([]),
       user ? getActivePersonaBrandId() : Promise.resolve(null),
     ]);
+  const viewerIsAdmin = Boolean(staffAccess?.isStaff);
 
   return (
     <AppPage>

@@ -3,7 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { settleOrder, type SettlementBranch } from "@/lib/orders/actions";
+import {
+  proposeOrderSettlement,
+  settleOrder,
+  type SettlementBranch,
+} from "@/lib/orders/actions";
 import type { DisputeRow } from "@/lib/admin/queries";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -28,23 +32,42 @@ export function DisputeQueue({ disputes }: { disputes: DisputeRow[] }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [vetCosts, setVetCosts] = useState<Record<string, string>>({});
+  const [proposalMode, setProposalMode] = useState<Record<string, boolean>>({});
+  const [notice, setNotice] = useState<Record<string, string>>({});
   const [err, setErr] = useState<Record<string, string>>({});
 
   async function decide(row: DisputeRow, branch: SettlementBranch) {
     setBusy(row.orderId);
     setErr((e) => ({ ...e, [row.orderId]: "" }));
+    setNotice((n) => ({ ...n, [row.orderId]: "" }));
     const cents =
       branch === "guarantee_vet_costs"
         ? Math.round(Number(vetCosts[row.orderId] ?? "0") * 100)
         : undefined;
-    const result = await settleOrder(row.orderId, branch, notes[row.orderId], cents);
+    const isPropose = Boolean(proposalMode[row.orderId]);
+    const result = isPropose
+      ? await proposeOrderSettlement(row.orderId, branch, notes[row.orderId], cents)
+      : await settleOrder(row.orderId, branch, notes[row.orderId], cents);
     setBusy(null);
     if (result.ok) {
+      if (isPropose) {
+        setNotice((n) => ({
+          ...n,
+          [row.orderId]: `Proposed ${branch} signoff — awaiting second adjudicator confirmation.`,
+        }));
+      }
       router.refresh();
       return;
     }
-    // `animal_not_returned` is the refusal that protects the seller from losing
-    // both the animal and the money. It must read as an instruction, not a bug.
+    if (result.error.includes("dual_control_second_admin_required")) {
+      setProposalMode((p) => ({ ...p, [row.orderId]: true }));
+      setErr((e) => ({
+        ...e,
+        [row.orderId]:
+          "Orders >= $500 require two adjudicators: propose this outcome first, then have a second admin/adjudicator confirm the matching branch.",
+      }));
+      return;
+    }
     setErr((e) => ({
       ...e,
       [row.orderId]:
@@ -117,6 +140,25 @@ export function DisputeQueue({ disputes }: { disputes: DisputeRow[] }) {
               data-testid={`dispute-notes-${d.orderId}`}
               className="mt-3 min-h-11 w-full rounded-xl border border-input bg-transparent px-3 text-sm"
             />
+
+            {d.amountCents + d.transportCents >= 50000 && (
+              <label className="mt-2 inline-flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={Boolean(proposalMode[d.orderId])}
+                  onChange={(e) =>
+                    setProposalMode((p) => ({ ...p, [d.orderId]: e.target.checked }))
+                  }
+                />
+                Propose branch for dual-control co-sign (&ge; $500)
+              </label>
+            )}
+
+            {notice[d.orderId] && (
+              <p className="mt-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                {notice[d.orderId]}
+              </p>
+            )}
 
             <div className="mt-2 flex flex-wrap gap-2">
               <Branch row={d} branch="refusal_no_cause" label={t("branchRefusal")} onPick={decide} busy={busy} />

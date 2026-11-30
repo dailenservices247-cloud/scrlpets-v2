@@ -4,27 +4,27 @@ import { AppPage } from "@/components/app/AppPage";
 const sections = [
   {
     title: "Information we collect",
-    body: "Account information you provide, public profiles and animal content you publish, marketplace inquiries, and messages needed to operate Scrlpets. Verification documents and payment data are not part of the current product.",
+    body: "Account details you provide, public profiles, animal dossiers, marketplace listings, Deal Room messages, booking records, and verification references. Government ID documents and payment card details are handled directly by Stripe Identity and Stripe Checkout rather than stored on Scrlpets servers.",
   },
   {
     title: "How information is used",
-    body: "We use information to provide accounts, public discovery, publishing, messaging, marketplace context, security, troubleshooting, and support.",
+    body: "We use information to provide accounts, public discovery, publishing, messaging, Held Payment order execution, veterinary dossier verification, security rate-limiting, audit logging, and customer support.",
   },
   {
     title: "Public and private information",
-    body: "Public profiles, animals, posts, listings, brands, and products can be viewed without an account. Email addresses, private messages, account controls, and future verification evidence are not public.",
+    body: "Public profiles, animals, posts, listings, brands, and products can be viewed without an account. Email addresses, Deal Room messages, delivery addresses, OAuth social tokens (encrypted at rest), and internal moderation notes are strictly private.",
   },
   {
     title: "Service providers",
-    body: "Supabase provides authentication and application data storage, Vercel hosts the web application, Sentry receives technical error reports and a small sample of performance timing measurements, and PostHog receives optional analytics only after consent.",
+    body: "Supabase provides authentication and Postgres storage; Stripe processes identity checks, Connected payouts, and payments; Vercel hosts the application; Sentry monitors errors; and PostHog receives optional analytics only after consent.",
   },
   {
     title: "Your choices",
-    body: "You can decline optional analytics. Account correction, export, and deletion controls are being prepared; until those controls ship, privacy requests can be sent to privacy@synapsedynamics.io.",
+    body: "You can decline optional analytics, disconnect OAuth social accounts at any time, and export or request account deletion under Settings or by contacting privacy@synapsedynamics.io.",
   },
   {
     title: "Safety and retention",
-    body: "We limit access through database policies and application permissions. Content and marketplace records may be retained when needed for safety, fraud prevention, dispute review, or legal obligations.",
+    body: "We enforce database Row-Level Security and mandatory two-factor authentication for platform staff. Audit, dispute, and financial records are retained for fraud prevention, buyer protection, and legal compliance.",
   },
 ];
 
@@ -35,10 +35,10 @@ export default function PrivacyPage() {
         <Link href="/" className="text-sm text-brand-link underline">
           Back to Scrlpets
         </Link>
-        <p className="eyebrow mt-8">Effective July 4, 2026</p>
+        <p className="eyebrow mt-8">Effective November 29, 2026</p>
         <h1 className="mt-2 text-3xl font-semibold">Privacy Notice</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
-          This notice describes the current Scrlpets v2 product. It will be updated as verification, payments, and additional services are introduced.
+          How Scrlpets collects, protects, and limits access to your account, marketplace, and verification data.
         </p>
         <div className="mt-8 space-y-6">
           {sections.map((section) => (
@@ -51,6 +51,10 @@ export default function PrivacyPage() {
         <p className="mt-8 text-sm">
           <Link href="/terms" className="text-brand-link underline">
             Read the Terms
+          </Link>{" "}
+          ·{" "}
+          <Link href="/dispute-policy" className="text-brand-link underline">
+            Dispute &amp; Refund Policy
           </Link>
         </p>
       </div>

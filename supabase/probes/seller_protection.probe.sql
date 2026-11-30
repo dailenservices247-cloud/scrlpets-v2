@@ -102,7 +102,7 @@ begin
   values (buyer, seller, lst, 200000, 8000, hauler, 'transported', 'funds_held', 'OH', 'MI')
   returning id into ord;
   perform set_config('request.jwt.claims',
-    json_build_object('sub', admin, 'role', 'authenticated')::text, true);
+    json_build_object('sub', admin, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform set_config('role', 'authenticated', true);
   perform public.settle_order(ord, 'no_show_buyer', 'probe');
   perform set_config('role', 'postgres', true);
@@ -134,7 +134,7 @@ begin
   values (buyer, seller, lst, 200000, 20000, 300, 250, 6000, 5000, 'in_person', 'disputed')
   returning id into ord;
   perform set_config('request.jwt.claims',
-    json_build_object('sub', admin, 'role', 'authenticated')::text, true);
+    json_build_object('sub', admin, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform set_config('role', 'authenticated', true);
   begin
     perform public.settle_order(ord, 'guarantee_refund_on_return', 'probe');
@@ -159,7 +159,7 @@ begin
     json_build_object('sub', seller, 'role', 'authenticated')::text, true);
   perform public.confirm_animal_returned(ord);
   perform set_config('request.jwt.claims',
-    json_build_object('sub', admin, 'role', 'authenticated')::text, true);
+    json_build_object('sub', admin, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform public.settle_order(ord, 'guarantee_refund_on_return', 'probe');
   perform set_config('role', 'postgres', true);
   select status || ' ' || refund_price_cents || '/' || refund_deposit_cents

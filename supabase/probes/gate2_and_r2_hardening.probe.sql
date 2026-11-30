@@ -352,6 +352,7 @@ begin
   end if;
   results := results || E'8 vet_attested_at RPC and suspended-user moderation appeals verified\n';
 
+  perform set_config('role', 'postgres', true);
   insert into probe_out select unnest(string_to_array(rtrim(results, E'\n'), E'\n'));
 end;
 $probe$;

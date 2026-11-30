@@ -4,7 +4,7 @@
  * Fast inline classification (<100ms) to intercept off-platform payment steering
  * (CashApp, Venmo, Zelle, Wire fraud) and animal welfare violations before
  * messages land in Supabase. Preserves Stripe Buyer Protection Hold and the
- * 72-hour veterinary inspection guarantee.
+ * 24-hour minimum veterinary inspection window (seller-extensible up to 14 days).
  *
  * Designed with a two-tier architecture:
  * 1. Sub-millisecond deterministic heuristic pattern scanner (always on).
@@ -48,7 +48,7 @@ const WELFARE_PATTERNS: { regex: RegExp; label: string }[] = [
 ];
 
 const WARNING_PAYMENT =
-  "⚠️ Buyer Protection Shield: For your security and to keep your 72-hour veterinary health guarantee and refund protection intact, all deposits and payments must remain within Scrlpets. Off-platform payments (CashApp, Venmo, Zelle, Wire) are prohibited and forfeit buyer protection.";
+  "⚠️ Buyer Protection Shield: For your security and to keep your 24-hour minimum Buyer Protection inspection window and refund protection intact, all deposits and payments must remain within Scrlpets. Off-platform payments (CashApp, Venmo, Zelle, Wire) are prohibited and forfeit buyer protection.";
 
 const WARNING_WELFARE =
   "⚠️ Animal Welfare Shield: Listings and communications must comply with animal welfare standards. Puppies and kittens must remain with their mother until at least 8 weeks of age.";

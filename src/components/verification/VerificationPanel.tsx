@@ -16,14 +16,26 @@ import {
 import {
   attestAnimalEligibility,
   attestBuyerReadiness,
+  saveTransportCoverageAction,
   startIdentityVerification,
   submitSellerProgram,
 } from "@/lib/verification/actions";
-import type { SellerProgram, TrustState } from "@/lib/verification/queries";
+import type {
+  SellerProgram,
+  TransportServiceCoverage,
+  TrustState,
+} from "@/lib/verification/queries";
 import type { StandingPolicy, SellerComplianceProfile } from "@/lib/contracts/queries";
 import { saveStandingPolicy, saveComplianceProfile } from "@/lib/contracts/actions";
 
-const PROGRAM_TYPES = ["kennel", "business", "rescue", "usda", "breed_club"] as const;
+const PROGRAM_TYPES = [
+  "kennel",
+  "business",
+  "rescue",
+  "usda",
+  "breed_club",
+  "transporter",
+] as const;
 
 function StatusChip({ status }: { status: TrustState["identity"] }) {
   const t = useTranslations("verification");
@@ -54,6 +66,7 @@ export function VerificationPanel({
   identityConfigured,
   standingPolicy,
   complianceProfile,
+  transportServices = [],
 }: {
   state: TrustState;
   creatures: { id: string; name: string }[];
@@ -61,6 +74,7 @@ export function VerificationPanel({
   identityConfigured: boolean;
   standingPolicy?: StandingPolicy | null;
   complianceProfile?: SellerComplianceProfile | null;
+  transportServices?: TransportServiceCoverage[];
 }) {
   const t = useTranslations("verification");
   const router = useRouter();
@@ -79,7 +93,10 @@ export function VerificationPanel({
   );
   const [policyTerms, setPolicyTerms] = useState(
     standingPolicy?.contractDisclosureTerms ??
-      "Standard veterinary health inspection within 72 hours required. Vaccination records provided upon handover."
+      "Standard veterinary health inspection within 24 hours minimum required (seller-extensible up to 14 days). Vaccination records provided upon handover."
+  );
+  const [coverageDrafts, setCoverageDrafts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(transportServices.map((s) => [s.id, s.regions.join(", ")])),
   );
 
   const isPolicyLocked = standingPolicy?.lockedUntil
@@ -574,6 +591,67 @@ export function VerificationPanel({
           </ul>
         )}
       </section>
+
+      {(transportServices.length > 0 ||
+        state.programs.some((p) => p.programType === "transporter")) && (
+        <section className="premium-panel rounded-2xl p-4" data-testid="transporter-coverage-section">
+          <div className="flex items-center gap-2">
+            <Truck className="size-4 text-brand-link" aria-hidden />
+            <h2 className="text-sm font-semibold">Transporter Route Coverage (US States)</h2>
+          </div>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            Specify 2-letter US state codes (e.g. OH, MI, KY) covered by your transport services so buyers can match routes during checkout.
+          </p>
+          {transportServices.length === 0 ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Create a service in category &ldquo;Transport&rdquo; under Business / Provider Tools to publish covered state routes.
+            </p>
+          ) : (
+            <ul className="mt-3 flex flex-col gap-3">
+              {transportServices.map((svc) => (
+                <li key={svc.id} className="rounded-xl border border-border/60 bg-muted/20 p-3">
+                  <p className="text-xs font-semibold">{svc.name}</p>
+                  <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                    <input
+                      value={coverageDrafts[svc.id] ?? ""}
+                      onChange={(e) =>
+                        setCoverageDrafts((prev) => ({ ...prev, [svc.id]: e.target.value }))
+                      }
+                      placeholder="OH, MI, PA, NY"
+                      aria-label={`Covered states for ${svc.name}`}
+                      className="min-h-11 flex-1 rounded-xl border border-input bg-transparent px-3 text-sm uppercase"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy === `cov-${svc.id}`}
+                      onClick={async () => {
+                        setBusy(`cov-${svc.id}`);
+                        setError(null);
+                        setNotice(null);
+                        const codes = (coverageDrafts[svc.id] ?? "")
+                          .split(/[,\s]+/)
+                          .map((c) => c.trim().toUpperCase())
+                          .filter(Boolean);
+                        const res = await saveTransportCoverageAction(svc.id, codes);
+                        setBusy(null);
+                        if (res.ok) {
+                          setNotice("Saved transporter route coverage.");
+                          router.refresh();
+                        } else {
+                          setError(res.error);
+                        }
+                      }}
+                      className="min-h-11 rounded-xl bg-primary/15 px-4 text-sm font-medium text-brand-link disabled:opacity-50"
+                    >
+                      {busy === `cov-${svc.id}` ? t("working") : "Save Coverage"}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {/* Buyer readiness — attestation only in v1. */}
       <section className="premium-panel rounded-2xl p-4">

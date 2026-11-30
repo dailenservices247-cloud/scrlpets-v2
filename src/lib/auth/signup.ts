@@ -1,6 +1,7 @@
 "use server";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { resolveCanonicalSiteOrigin } from "@/lib/security/site-origin";
 import { sanitizeReferralCode } from "@/lib/referrals/code";
 import { authErrorKey, type AuthErrorKey } from "./errors";
 import { passwordProblems } from "./password";
@@ -14,16 +15,14 @@ export type SignUpResult =
   | { status: "already_registered" }
   | { status: "error"; error: AuthErrorKey };
 
-/** The origin the visitor actually used, so confirmation links work off-prod. */
+/** Canonical origin pinned in production; forwarded host accepted only off-prod. */
 async function requestOrigin(): Promise<string> {
   const headerList = await headers();
-  const host = headerList.get("x-forwarded-host") ?? headerList.get("host");
-  if (!host) {
-    return (
-      process.env.NEXT_PUBLIC_SITE_URL || "https://scrlpets-v2.vercel.app"
-    ).replace(/\/$/, "");
-  }
-  return `${headerList.get("x-forwarded-proto") ?? "http"}://${host}`;
+  return resolveCanonicalSiteOrigin({
+    forwardedHost: headerList.get("x-forwarded-host"),
+    host: headerList.get("host"),
+    forwardedProto: headerList.get("x-forwarded-proto"),
+  });
 }
 
 /**

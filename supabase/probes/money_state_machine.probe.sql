@@ -151,7 +151,7 @@ begin
   end;
 
   perform set_config('request.jwt.claims',
-    json_build_object('sub', admin, 'role', 'authenticated')::text, true);
+    json_build_object('sub', admin, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform set_config('role', 'authenticated', true);
   perform public.settle_order(ord, 'refusal_no_cause', 'probe');
   perform set_config('role', 'postgres', true);

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { createOrder } from "@/lib/orders/actions";
 import { findTransporters } from "@/lib/checkout/actions";
+import { computeBuyerProtectionPreview } from "@/lib/payments/fee-preview";
 import { formatPrice } from "@/lib/shop/format";
 import type { CheckoutListing, CheckoutTransporter } from "@/lib/checkout/queries";
 
@@ -45,6 +46,7 @@ export function CheckoutFlow({
   const [error, setError] = useState<string | null>(null);
 
   const deposit = Math.round((listing.priceCents * listing.depositBps) / 10000);
+  const feePreview = computeBuyerProtectionPreview(listing.priceCents);
   const transportCost =
     transporters?.find((x) => x.serviceId === chosenTransporter)?.priceCents ?? 0;
 
@@ -72,6 +74,7 @@ export function CheckoutFlow({
             deliveryRegion: toRegion.trim().toUpperCase(),
           }
         : undefined,
+      fulfilment === "transported" ? undefined : fulfilment,
     );
     setBusy(false);
     if (!result.ok) {
@@ -255,6 +258,9 @@ export function CheckoutFlow({
             from the seller's tier and freezes it; printing a guess would be a
             second figure that could disagree with the charge. */}
         <p className="mt-2 text-xs text-muted-foreground">{t("feeNote")}</p>
+        <p className="mt-1 text-xs text-muted-foreground" data-testid="checkout-buyer-protection-preview">
+          Estimated {price(feePreview.allInCents + (fulfilment === "shipped" ? listing.shippingFeeCents : 0) + transportCost)} total at payment — includes buyer protection ({price(feePreview.feeCents)}, 3% capped at $150).
+        </p>
         <p className="mt-1 text-xs text-muted-foreground">
           {listing.hasAnimal
             ? t("holdNote", { hours: listing.inspectionHours })

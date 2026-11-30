@@ -71,7 +71,7 @@ export function OverviewPanel({ stats }: { stats: AdminOverviewStats }) {
           </div>
         </div>
 
-        {/* Escrow in Vault */}
+        {/* Held Funds in Custody */}
         <div className="premium-panel flex flex-col justify-between rounded-2xl p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Held Funds in Custody</span>

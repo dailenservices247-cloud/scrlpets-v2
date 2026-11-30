@@ -254,51 +254,39 @@ export async function requestServiceBooking(
   const conversation = await startConversation(service.owner_id);
   if ("error" in conversation) return { ok: false, error: conversation.error };
 
-  const tierRates = Array.isArray(service.service_tier_rates)
-    ? (service.service_tier_rates as { name?: string; priceCents?: number }[])
-    : [];
-  const matchedTier = input.tierName
-    ? tierRates.find((tr) => tr.name === input.tierName)
-    : undefined;
-
-  const selectedPrice =
-    typeof matchedTier?.priceCents === "number"
-      ? matchedTier.priceCents
-      : (input.tierPriceCents ?? service.price_cents ?? null);
-
-  const depositCents =
-    service.deposit_required && service.deposit_amount_cents && service.deposit_amount_cents > 0
-      ? service.deposit_amount_cents
-      : 0;
-
   const cleanCreatureName = input.creatureName?.trim() || null;
   const cleanNotes = input.clientNotes?.trim() || null;
+  const cleanTierName = input.tierName?.trim() || null;
 
-  const { data: bookingRow, error: bookingError } = await supabase
-    .from("service_bookings")
-    .insert({
-      service_id: service.id,
-      provider_id: service.owner_id,
-      buyer_id: user.id,
+  const { data: bookingId, error: bookingError } = await supabase.rpc("request_service_booking", {
+    target_service: service.id,
+    selected_tier: cleanTierName,
+    scheduled_for: input.preferredDate,
+    preferred_window: input.preferredTimeWindow?.trim() || null,
+    subject_name: cleanCreatureName,
+    metadata: {
+      ...(input.intakeMetadata ?? {}),
+      ...(cleanNotes ? { client_notes: cleanNotes } : {}),
       conversation_id: conversation.id,
-      tier_name: input.tierName?.trim() || null,
-      quoted_price_cents: selectedPrice,
-      deposit_cents: depositCents,
-      scheduled_date: input.preferredDate,
-      time_window: input.preferredTimeWindow?.trim() || null,
-      creature_name: cleanCreatureName,
-      intake_metadata: {
-        ...(input.intakeMetadata ?? {}),
-        ...(cleanNotes ? { client_notes: cleanNotes } : {}),
-      },
-      status: "requested",
-    })
-    .select("id")
-    .single();
+    },
+  });
 
-  if (bookingError || !bookingRow) {
+  if (bookingError || !bookingId) {
     return { ok: false, error: bookingError?.message ?? "booking_create_failed" };
   }
+
+  const { data: createdBooking } = await supabase
+    .from("service_bookings")
+    .select("quoted_price_cents, deposit_cents")
+    .eq("id", String(bookingId))
+    .maybeSingle();
+
+  const selectedPrice =
+    (createdBooking as { quoted_price_cents: number | null } | null)?.quoted_price_cents ??
+    service.price_cents ??
+    null;
+  const depositCents =
+    (createdBooking as { deposit_cents: number | null } | null)?.deposit_cents ?? 0;
 
   const providerName = (service.brands as unknown as { name: string } | null)?.name ?? "Provider";
   const priceDisplay =
@@ -310,7 +298,7 @@ export async function requestServiceBooking(
 
   const lines = [
     `📅 BOOKING REQUEST — ${service.name}`,
-    input.tierName ? `• Package: ${input.tierName} (${priceDisplay})` : `• Rate: ${priceDisplay}`,
+    cleanTierName ? `• Package: ${cleanTierName} (${priceDisplay})` : `• Rate: ${priceDisplay}`,
     `• Preferred Date: ${input.preferredDate}${input.preferredTimeWindow ? ` (${input.preferredTimeWindow})` : ""}`,
     cleanCreatureName ? `• Animal / Subject: ${cleanCreatureName}` : null,
     depositDisplay,
@@ -339,5 +327,5 @@ export async function requestServiceBooking(
   revalidatePath("/calendar");
   revalidatePath("/brand-os");
 
-  return { ok: true, conversationId: conversation.id, bookingId: bookingRow.id };
+  return { ok: true, conversationId: conversation.id, bookingId: String(bookingId) };
 }

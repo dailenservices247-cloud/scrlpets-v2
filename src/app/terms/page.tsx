@@ -8,27 +8,27 @@ const sections = [
   },
   {
     title: "Using Scrlpets",
-    body: "Public animal, seller, listing, and product content can be browsed without an account. An account is required to publish, message, inquire, or begin any checkout.",
+    body: "Public animal, seller, listing, and product content can be browsed without an account. An account is required to publish, message, inquire, book services, or begin any checkout.",
   },
   {
     title: "Account responsibilities",
-    body: "Provide accurate information, protect your account credentials, and do not impersonate another person or organization. Future animal transactions and selling privileges may require additional identity and program verification.",
+    body: "Provide accurate information, protect your account credentials, and enable authenticator two-factor authentication when required. Animal transactions, breeding dossiers, and transport services require verification and approved program credentials.",
   },
   {
     title: "Animal welfare and marketplace conduct",
-    body: "Do not post fraudulent listings, misrepresent an animal, promote cruelty, evade applicable breeding or sales requirements, or use Scrlpets to facilitate unlawful activity. Scrlpets may restrict content or accounts to protect people and animals.",
+    body: "Do not post fraudulent listings, misrepresent an animal or veterinary record, separate puppies or kittens under 8 weeks of age, evade legal compliance, or steer buyers off-platform. Scrlpets may restrict content or suspend accounts (subject to appeal review) to protect people and animals.",
   },
   {
-    title: "Transactions",
-    body: "Scrlpets does not currently process animal or product checkout. When transaction features launch, their verification, payment, refund, and dispute rules will be presented before use. Guest checkout will not be offered.",
+    title: "Transactions, Held Payment, and Buyer Protection",
+    body: "Scrlpets is not a bank or licensed escrow agent. When enabled, payments use Stripe Checkout and Stripe Connect under Scrlpets Buyer Protection and Held Payment rules, including upfront 3% Buyer Protection fee disclosure (capped at $150) and at least a 24-hour inspection window (extensible up to 14 days by the seller) as governed by our Dispute & Refund Policy. Guest checkout will not be offered.",
   },
   {
-    title: "Your content",
-    body: "You keep ownership of content you publish and give Scrlpets permission to host, display, distribute, and technically process it to operate the service.",
+    title: "AI assistive tools and integrations",
+    body: "Optional AI writing and inquiry tools provide draft suggestions only and never replace veterinary judgment or contractual disclosures. Users remain solely responsible for verifying accuracy before publishing.",
   },
   {
-    title: "Availability and enforcement",
-    body: "The service may change or experience interruptions. Scrlpets may remove content or suspend access when these terms, safety requirements, or applicable law are violated.",
+    title: "Your content and enforcement",
+    body: "You keep ownership of content you publish and grant Scrlpets permission to host, display, and process it to operate the service. Enforcement actions may be appealed through the Support Center.",
   },
 ];
 
@@ -39,10 +39,10 @@ export default function TermsPage() {
         <Link href="/" className="text-sm text-brand-link underline">
           Back to Scrlpets
         </Link>
-        <p className="eyebrow mt-8">Effective July 4, 2026</p>
+        <p className="eyebrow mt-8">Effective November 29, 2026</p>
         <h1 className="mt-2 text-3xl font-semibold">Terms</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
-          These terms describe the current Scrlpets v2 service and will be expanded before transactions or verification launch.
+          These terms govern your use of Scrlpets, marketplace Held Payments, verification, and community features.
         </p>
         <div className="mt-8 space-y-6">
           {sections.map((section) => (
@@ -54,6 +54,10 @@ export default function TermsPage() {
         </div>
         <p className="mt-8 text-sm">
           Questions: legal@synapsedynamics.io ·{" "}
+          <Link href="/dispute-policy" className="text-brand-link underline">
+            Dispute &amp; Refund Policy
+          </Link>{" "}
+          ·{" "}
           <Link href="/privacy" className="text-brand-link underline">
             Privacy Notice
           </Link>

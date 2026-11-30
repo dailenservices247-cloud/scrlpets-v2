@@ -39,7 +39,7 @@ begin
   results := results || E'1b nor the seller\n';
 
   perform set_config('request.jwt.claims',
-    json_build_object('sub',admin,'role','authenticated')::text,true);
+    json_build_object('sub',admin,'role','authenticated','aal','aal2')::text,true);
   select count(*) into n from public.admin_dispute_queue() where order_id = ord;
   if n <> 1 then raise exception 'PROBE FAILED: the admin cannot see the dispute'; end if;
   results := results || E'1c the adjudicator sees it — which RLS alone forbade\n';

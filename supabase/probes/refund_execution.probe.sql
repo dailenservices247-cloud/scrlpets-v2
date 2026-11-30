@@ -27,7 +27,7 @@ begin
   ------------------------------------------- 1. settling creates the debt
   update public.orders set status = 'disputed' where id = ord;
   perform set_config('request.jwt.claims',
-    json_build_object('sub',admin,'role','authenticated')::text,true);
+    json_build_object('sub',admin,'role','authenticated','aal','aal2')::text,true);
   perform set_config('role','authenticated',true);
   perform public.settle_order(ord,'wrong_animal','probe');
   perform set_config('role','postgres',true);
@@ -78,7 +78,7 @@ begin
   perform public.record_order_payment(ord,'balance',83000,'pi_rf_bal');
   update public.orders set status='disputed' where id = ord;
   perform set_config('request.jwt.claims',
-    json_build_object('sub',admin,'role','authenticated')::text,true);
+    json_build_object('sub',admin,'role','authenticated','aal','aal2')::text,true);
   perform set_config('role','authenticated',true);
   perform public.settle_order(ord,'wrong_animal','probe split');
   perform set_config('role','postgres',true);
@@ -122,7 +122,7 @@ begin
   perform public.record_order_payment(ord,'deposit',20000,'pi_rf_d2');
   perform public.record_order_payment(ord,'balance',83000,'pi_rf_b2');
   perform set_config('request.jwt.claims',
-    json_build_object('sub',admin,'role','authenticated')::text,true);
+    json_build_object('sub',admin,'role','authenticated','aal','aal2')::text,true);
   perform set_config('role','authenticated',true);
   -- §1 refusal without cause: the price comes back MINUS the deposit, which
   -- forfeits to the seller who held the animal off-market.
@@ -144,7 +144,7 @@ begin
                              buyer_fee_cents,seller_fee_cents,status)
   values (buyer,seller,lst,100000,20000,3000,5000,'awaiting_payment') returning id into ord;
   perform set_config('request.jwt.claims',
-    json_build_object('sub',admin,'role','authenticated')::text,true);
+    json_build_object('sub',admin,'role','authenticated','aal','aal2')::text,true);
   perform set_config('role','authenticated',true);
   perform public.settle_order(ord,'wrong_animal','probe no charge');
   perform set_config('role','postgres',true);

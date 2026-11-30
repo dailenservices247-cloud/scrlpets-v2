@@ -13,12 +13,22 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function getOAuthStateSecret(): string {
-  return (
+  const configured =
     process.env.OAUTH_STATE_SECRET?.trim() ||
     process.env.SYNDICATION_SECRET?.trim() ||
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    "scrlpets-dev-oauth-state-fallback-secret"
-  );
+    "";
+
+  if (!configured) {
+    const isProd =
+      process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
+    if (isProd) {
+      throw new Error("oauth_state_secret_missing");
+    }
+    return "scrlpets-dev-oauth-state-fallback-secret";
+  }
+
+  return configured;
 }
 
 function signPayload(encodedPayload: string): string {

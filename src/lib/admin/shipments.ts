@@ -2,7 +2,8 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
-import { isPlatformAdmin } from "@/lib/verification/queries";
+import { getSessionUser } from "@/lib/auth/session";
+import * as verificationQueries from "@/lib/verification/queries";
 
 /**
  * The `shipped` path's last step, and the only place it can be taken.
@@ -40,18 +41,33 @@ function service() {
   );
 }
 
+async function canConfirmShipments(): Promise<boolean> {
+  if (Object.prototype.hasOwnProperty.call(verificationQueries, "getPlatformStaffAccess")) {
+    const access = await verificationQueries.getPlatformStaffAccess();
+    return access.canAdjudicateFinance;
+  }
+  return verificationQueries.isPlatformAdmin();
+}
+
 export async function getOverdueShipments(): Promise<OverdueShipment[]> {
-  if (!(await isPlatformAdmin())) return [];
+  if (!(await canConfirmShipments())) return [];
   const { data, error } = await service().rpc("overdue_shipments");
   if (error) return [];
   return (data ?? []) as OverdueShipment[];
 }
 
 export async function confirmShipmentDelivered(orderId: string): Promise<ShipmentResult> {
-  if (!(await isPlatformAdmin())) return { ok: false, error: "not_admin" };
-  const { error } = await service().rpc("confirm_shipment_delivered", {
-    target_order: orderId,
-  });
+  if (!(await canConfirmShipments())) return { ok: false, error: "not_admin" };
+  let actorId: string | null = null;
+  try {
+    actorId = (await getSessionUser())?.id ?? null;
+  } catch {
+    actorId = null;
+  }
+  const payload = actorId
+    ? { target_order: orderId, actor_profile: actorId }
+    : { target_order: orderId };
+  const { error } = await service().rpc("confirm_shipment_delivered", payload);
   if (error) return { ok: false, error: error.message };
   revalidatePath("/admin");
   revalidatePath(`/orders/${orderId}`);

@@ -30,6 +30,7 @@ export type TransportChoice = {
 export async function createOrder(
   listingId: string,
   transport?: TransportChoice,
+  requestedFulfilment?: "in_person" | "shipped",
 ): Promise<OrderResult> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_order", {
@@ -37,6 +38,7 @@ export async function createOrder(
     transport_service: transport?.serviceId ?? null,
     pickup_region: transport?.pickupRegion ?? null,
     delivery_region: transport?.deliveryRegion ?? null,
+    requested_fulfilment: requestedFulfilment ?? null,
   });
   if (error) return { ok: false, error: error.message };
   revalidatePath("/applications");
@@ -175,6 +177,24 @@ export type SettlementBranch =
   | "guarantee_ambiguous"
   | "seller_refund";
 
+export async function proposeOrderSettlement(
+  orderId: string,
+  branch: SettlementBranch,
+  note?: string,
+  remedyCents?: number,
+): Promise<OrderResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("propose_order_settlement", {
+    target_order: orderId,
+    branch,
+    note: note ?? null,
+    remedy: remedyCents ?? null,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
 export async function settleOrder(
   orderId: string,
   branch: SettlementBranch,
@@ -190,6 +210,33 @@ export async function settleOrder(
     remedy: remedyCents ?? null,
   });
   if (error) return { ok: false, error: error.message };
+  revalidatePath("/applications");
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+/** Buyer confirms package delivery on a non-animal shipped supply order. */
+export async function confirmSupplyDelivery(orderId: string): Promise<OrderResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("confirm_supply_delivery", { target_order: orderId });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath(`/orders/${orderId}`);
+  revalidatePath("/applications");
+  return { ok: true };
+}
+
+/** Buyer requests an RMA return on a non-animal shipped supply order. */
+export async function requestSupplyReturn(
+  orderId: string,
+  reason: string,
+): Promise<OrderResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("request_supply_return", {
+    target_order: orderId,
+    reason,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath(`/orders/${orderId}`);
   revalidatePath("/applications");
   revalidatePath("/admin");
   return { ok: true };

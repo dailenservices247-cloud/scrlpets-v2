@@ -617,7 +617,8 @@
       "business": "Business registration",
       "rescue": "Rescue / shelter",
       "usda": "USDA license",
-      "breed_club": "Breed club membership"
+      "breed_club": "Breed club membership",
+      "transporter": "Animal transporter"
     },
     "programStatus": {
       "pending": "In review",
@@ -660,7 +661,8 @@
       "business": "Business registration",
       "rescue": "Rescue / shelter",
       "usda": "USDA license",
-      "breed_club": "Breed club membership"
+      "breed_club": "Breed club membership",
+      "transporter": "Animal transporter"
     },
     "reportsHeading": "Reports",
     "programsHeading": "Program credentials",
@@ -773,7 +775,8 @@
     "fulfilment": {
       "in_person": "In person",
       "transported": "Transported",
-      "shipped": "Shipped"
+      "shipped": "Shipped",
+      "service": "Service"
     },
     "disputesHeading": "Disputes",
     "shipmentsHeading": "Overdue shipments",

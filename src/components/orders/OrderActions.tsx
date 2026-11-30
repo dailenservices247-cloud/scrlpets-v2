@@ -13,10 +13,12 @@ import {
   confirmAnimalReturned,
   confirmHandover,
   confirmPickup,
+  confirmSupplyDelivery,
   disputeOrder,
   getHandoverCode,
   markDispatched,
   recordShipment,
+  requestSupplyReturn,
   setOrderAddresses,
   type OrderResult,
 } from "@/lib/orders/actions";
@@ -377,6 +379,22 @@ export function OrderActions({
         </div>
       )}
 
+      {kinds.includes("confirm_supply_delivery") && (
+        <div className="flex flex-col gap-2" data-testid="order-action-supply-delivery">
+          <Button
+            type="button"
+            disabled={busy}
+            data-testid="order-confirm-supply-delivery"
+            onClick={() => run(() => confirmSupplyDelivery(order.id))}
+          >
+            {busy ? t("working") : "Confirm Package Delivered"}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            Starts the inspection &amp; return window now if the carrier tracking has arrived.
+          </p>
+        </div>
+      )}
+
       {kinds.includes("accept_delivery") && (
         <div className="flex flex-col gap-2" data-testid="order-action-accept">
           <Button
@@ -388,6 +406,29 @@ export function OrderActions({
             {busy ? t("working") : t("acceptDelivery")}
           </Button>
           <p className="text-xs text-muted-foreground">{t("acceptHelp")}</p>
+        </div>
+      )}
+
+      {kinds.includes("request_supply_return") && (
+        <div className="flex flex-col gap-2" data-testid="order-action-supply-return">
+          <textarea
+            className="min-h-16 rounded-xl border border-input bg-transparent p-2 text-sm"
+            placeholder="Describe why you need an RMA return (wrong size, damaged, defective)..."
+            aria-label="Supply return reason"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            maxLength={2000}
+            data-testid="order-supply-return-reason"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || reason.trim().length < 4}
+            data-testid="order-request-supply-return"
+            onClick={() => run(() => requestSupplyReturn(order.id, reason.trim()))}
+          >
+            {busy ? t("working") : "Request Return (RMA)"}
+          </Button>
         </div>
       )}
 
@@ -438,7 +479,10 @@ export function OrderActions({
         </Button>
       )}
 
-      {viewerId === order.buyerId && (order.status === "awaiting_payment" || order.status === "deposit_held") && (
+      {viewerId === order.buyerId &&
+        (order.status === "draft" ||
+          order.status === "awaiting_payment" ||
+          order.status === "deposit_held") && (
         <div className="flex flex-col gap-2 rounded-xl border border-primary/40 bg-primary/10 p-3" data-testid="order-payment-box">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {order.status === "deposit_held" ? "Stage 2 Balance Payment" : "Secured Reservation Payment"}
@@ -451,13 +495,22 @@ export function OrderActions({
                 : "Pay the total amount to hold securely under buyer protection."}
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
-            {order.status === "awaiting_payment" && (order.depositCents ?? 0) > 0 && (
+            {(order.status === "awaiting_payment" || order.status === "draft") &&
+              (order.depositCents ?? 0) > 0 && (
               <Button
                 type="button"
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
                   setError(null);
+                  if (order.status === "draft") {
+                    const adv = await advanceOrder(order.id, "awaiting_payment", "buyer ready to pay");
+                    if (!adv.ok) {
+                      setBusy(false);
+                      setError(adv.error);
+                      return;
+                    }
+                  }
                   const res = await startOrderCheckoutSession(order.id, "deposit");
                   setBusy(false);
                   if (!res.ok) {
@@ -484,6 +537,14 @@ export function OrderActions({
               onClick={async () => {
                 setBusy(true);
                 setError(null);
+                if (order.status === "draft") {
+                  const adv = await advanceOrder(order.id, "awaiting_payment", "buyer ready to pay");
+                  if (!adv.ok) {
+                    setBusy(false);
+                    setError(adv.error);
+                    return;
+                  }
+                }
                 const res = await startOrderCheckoutSession(
                   order.id,
                   order.status === "deposit_held" ? "balance" : "full",

@@ -4,7 +4,11 @@ import { PageHeader } from "@/components/primitives/PageHeader";
 import { getSessionUser } from "@/lib/auth/session";
 import { getMyCreatures } from "@/lib/compose/actions";
 import { VerificationPanel } from "@/components/verification/VerificationPanel";
-import { getAttestedCreatureIds, getMyTrustState } from "@/lib/verification/queries";
+import {
+  getAttestedCreatureIds,
+  getMyTransportCoverage,
+  getMyTrustState,
+} from "@/lib/verification/queries";
 import { isIdentityConfigured } from "@/lib/verification/stripe-identity";
 import { getStandingPolicy, getSellerComplianceProfile } from "@/lib/contracts/queries";
 
@@ -12,11 +16,12 @@ import { getStandingPolicy, getSellerComplianceProfile } from "@/lib/contracts/q
 export default async function VerificationPage() {
   const t = await getTranslations("verification");
   const user = await getSessionUser(); // proxy gates /settings
-  const [state, creatures, standingPolicy, complianceProfile] = await Promise.all([
+  const [state, creatures, standingPolicy, complianceProfile, transportServices] = await Promise.all([
     getMyTrustState(),
     getMyCreatures(),
     user ? getStandingPolicy(user.id) : null,
     user ? getSellerComplianceProfile(user.id) : null,
+    user ? getMyTransportCoverage(user.id) : Promise.resolve([]),
   ]);
   const attested = await getAttestedCreatureIds(creatures.map((c) => c.id));
 
@@ -38,6 +43,7 @@ export default async function VerificationPage() {
             identityConfigured={isIdentityConfigured()}
             standingPolicy={standingPolicy}
             complianceProfile={complianceProfile}
+            transportServices={transportServices}
           />
         </div>
       </div>

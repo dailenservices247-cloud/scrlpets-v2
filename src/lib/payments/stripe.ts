@@ -210,6 +210,8 @@ export async function createCheckoutSession(input: {
   onBehalfOfAccountId?: string | null;
   customerEmail?: string | null;
   clientReferenceId?: string | null;
+  automaticTax?: boolean;
+  collectShippingAddress?: boolean;
   idempotencyKey?: string;
 }): Promise<ConnectResult<StripeCheckoutSession>> {
   const body = new URLSearchParams({
@@ -254,6 +256,12 @@ export async function createCheckoutSession(input: {
     }
     if (input.onBehalfOfAccountId) {
       body.set("payment_intent_data[on_behalf_of]", input.onBehalfOfAccountId);
+    }
+    if (input.automaticTax) {
+      body.set("automatic_tax[enabled]", "true");
+    }
+    if (input.collectShippingAddress) {
+      body.set("shipping_address_collection[allowed_countries][0]", "US");
     }
   }
 

@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { CheckCircle2, Clock, AlertCircle, Truck, Store, ExternalLink } from "lucide-react";
 import { formatPrice } from "@/lib/shop/format";
+import { computeBuyerProtectionPreview } from "@/lib/payments/fee-preview";
 import type { ListingMarketplaceDetail } from "@/lib/marketplace/queries";
 import { StatusBadge } from "@/components/primitives/StatusBadge";
 
@@ -18,6 +19,7 @@ function safeHttpUrl(raw: string | null): string | null {
 export async function ProductDetails({ listing }: { listing: ListingMarketplaceDetail }) {
   const t = await getTranslations("shop");
   const safeExternalUrl = safeHttpUrl(listing.externalUrl);
+  const protection = computeBuyerProtectionPreview(listing.priceCents);
 
   return (
     <section className="w-full rounded-2xl border bg-card p-4" data-testid="product-details">
@@ -31,9 +33,16 @@ export async function ProductDetails({ listing }: { listing: ListingMarketplaceD
       </div>
 
       <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-title font-semibold tracking-tight text-foreground">
-          {formatPrice(listing.priceCents, listing.currency)}
-        </p>
+        <div>
+          <p className="text-title font-semibold tracking-tight text-foreground">
+            {formatPrice(listing.priceCents, listing.currency)}
+          </p>
+          {protection.feeCents > 0 && (
+            <p className="text-micro text-muted-foreground">
+              {formatPrice(protection.allInCents, listing.currency)} est. total — includes buyer protection ({formatPrice(protection.feeCents, listing.currency)} max $150 cap)
+            </p>
+          )}
+        </div>
         {listing.merchantName && (
           <span className="text-micro font-medium text-muted-foreground">
             Sold by {listing.merchantName}

@@ -2,6 +2,7 @@
 
 import { getSessionUser } from "@/lib/auth/session";
 import { screenMessage } from "@/lib/moderation/shield";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { generateGroundedText } from "./client";
 
 const SYSTEM_GUARDRAILS =
@@ -22,6 +23,11 @@ export async function assistComposerCopyAction(input: {
 > {
   const user = await getSessionUser();
   if (!user) return { ok: false, error: "Sign in to use Writing Assist." };
+
+  const rl = await enforceRateLimit(`ai_copilot:${user.id}`, 30, 3600);
+  if (!rl.allowed) {
+    return { ok: false, error: "Rate limit exceeded. Please try again in a few minutes." };
+  }
 
   const draft = input.draft.trim();
   const title = input.title?.trim() || "";
@@ -95,6 +101,11 @@ export async function assistBuyerInquiryAction(input: {
   const user = await getSessionUser();
   if (!user) return { ok: false, error: "Sign in to generate an inquiry checklist." };
 
+  const rl = await enforceRateLimit(`ai_copilot:${user.id}`, 30, 3600);
+  if (!rl.allowed) {
+    return { ok: false, error: "Rate limit exceeded. Please try again in a few minutes." };
+  }
+
   const ai = await generateGroundedText({
     systemPrompt: SYSTEM_GUARDRAILS,
     userPrompt: `Create 3 concise buyer due-diligence questions and 1 polite opening Deal Room message for a ${input.isAnimal ? "live companion animal" : "pet product/supply"} listed at ${input.priceFormatted}. Return JSON with keys "questions" (string array of 3) and "draftMessage" (string).`,
@@ -165,6 +176,11 @@ export async function explainGeneticsForecastAction(input: {
 > {
   const user = await getSessionUser();
   if (!user) return { ok: false, error: "Sign in to summarize Punnett ratios." };
+
+  const rl = await enforceRateLimit(`ai_copilot:${user.id}`, 30, 3600);
+  if (!rl.allowed) {
+    return { ok: false, error: "Rate limit exceeded. Please try again in a few minutes." };
+  }
 
   const ai = await generateGroundedText({
     systemPrompt: SYSTEM_GUARDRAILS,

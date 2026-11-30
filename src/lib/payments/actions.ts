@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth/session";
 import {
+  resolveCanonicalSiteOrigin,
+  sanitizeRelativeReturnPath,
+} from "@/lib/security/site-origin";
+import {
   createAccountLink,
   createCheckoutSession,
   createConnectAccount,
@@ -67,7 +71,8 @@ export async function startPayoutOnboarding(returnPath = "/settings/payouts"): P
   if (!isStripeConfigured()) return { ok: false, error: "not_configured" };
 
   const supabase = await createClient();
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const base = resolveCanonicalSiteOrigin();
+  const safePath = sanitizeRelativeReturnPath(returnPath, "/settings/payouts");
 
   const { data } = await supabase.rpc("my_payout_account");
   const existing = (data as { stripe_account_id: string }[] | null)?.[0];
@@ -89,12 +94,12 @@ export async function startPayoutOnboarding(returnPath = "/settings/payouts"): P
 
   const link = await createAccountLink(
     accountId,
-    `${base}${returnPath}?refresh=1`,
-    `${base}${returnPath}`,
+    `${base}${safePath}?refresh=1`,
+    `${base}${safePath}`,
   );
   if (!link.ok) return { ok: false, error: link.reason };
 
-  revalidatePath(returnPath);
+  revalidatePath(safePath);
   return { ok: true, url: link.data.url };
 }
 
@@ -201,7 +206,7 @@ export async function startOrderCheckoutSession(
   if (!isStripeConfigured()) return { ok: false, error: "not_configured" };
 
   const supabase = await createClient();
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const base = resolveCanonicalSiteOrigin();
 
   const { data: amount, error: amountError } = await supabase.rpc("order_payment_amount", {
     target_order: orderId,
@@ -217,7 +222,7 @@ export async function startOrderCheckoutSession(
   const [{ data: orderRow }, { data: sellerAccount }] = await Promise.all([
     supabase
       .from("orders")
-      .select("title_snapshot,currency")
+      .select("title_snapshot,currency,fulfilment,delivery_address")
       .eq("id", orderId)
       .maybeSingle(),
     supabase.rpc("order_seller_stripe_account", {
@@ -225,7 +230,12 @@ export async function startOrderCheckoutSession(
     }),
   ]);
 
-  const orderMeta = orderRow as { title_snapshot: string | null; currency: string | null } | null;
+  const orderMeta = orderRow as {
+    title_snapshot: string | null;
+    currency: string | null;
+    fulfilment: string | null;
+    delivery_address: string | null;
+  } | null;
   const currency = orderMeta?.currency ?? "usd";
   const productName = orderMeta?.title_snapshot ?? "Scrlpets Held-Payment Order";
   const productDescription =
@@ -247,6 +257,10 @@ export async function startOrderCheckoutSession(
     onBehalfOfAccountId: (sellerAccount as string | null) ?? null,
     customerEmail: user.email ?? null,
     clientReferenceId: orderId,
+    automaticTax: process.env.STRIPE_TAX_ENABLED === "true",
+    collectShippingAddress:
+      orderMeta?.fulfilment === "shipped" && !orderMeta?.delivery_address,
+    idempotencyKey: `ord-chk-${orderId}-${kind}-${amountCents}`,
     metadata: {
       order_id: orderId,
       payment_kind: kind,

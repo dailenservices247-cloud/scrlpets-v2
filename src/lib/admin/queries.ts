@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { isPlatformAdmin } from "@/lib/verification/queries";
+import { getPlatformStaffAccess } from "@/lib/verification/queries";
 
 function getAdminServiceClient() {
   return createSupabaseClient(
@@ -397,7 +397,8 @@ export type SystemHealthStats = {
  * Aggregated live KPI overview for the Admin Console command center.
  */
 export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
-  if (!(await isPlatformAdmin())) {
+  const access = await getPlatformStaffAccess();
+  if (!access.isStaff) {
     return {
       totalUsers: 0,
       newUsersToday: 0,
@@ -427,6 +428,7 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
     { data: heldOrders },
     { data: settledOrders },
     { data: overdueRows },
+    { error: storageErr },
   ] = await Promise.all([
     sb.from("profiles").select("*", { count: "exact", head: true }),
     sb.from("profiles").select("*", { count: "exact", head: true }).gte("created_at", yesterday),
@@ -435,14 +437,24 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
     sb.from("orders").select("*", { count: "exact", head: true }).eq("status", "disputed"),
     sb.from("support_tickets").select("*", { count: "exact", head: true }).in("status", ["open", "in_progress"]),
     sb.from("seller_programs").select("*", { count: "exact", head: true }).eq("status", "pending"),
-    sb.from("orders").select("amount_cents").in("status", ["funds_held", "deposit_held", "dispatched", "picked_up", "delivered"]),
-    sb.from("orders").select("buyer_fee_cents, seller_fee_cents").in("status", ["released", "accepted"]),
+    sb
+      .from("orders")
+      .select("amount_cents")
+      .in("status", ["deposit_held", "funds_held", "dispatched", "inspection", "disputed"]),
+    sb
+      .from("orders")
+      .select("buyer_fee_cents, seller_fee_cents, settled_buyer_fee_cents, settled_seller_fee_cents")
+      .eq("status", "released"),
     sb.rpc("overdue_shipments"),
+    sb.storage.listBuckets(),
   ]);
 
   const heldEscrowCents = (heldOrders || []).reduce((acc, o) => acc + (o.amount_cents || 0), 0);
   const totalRevenueCents = (settledOrders || []).reduce(
-    (acc, o) => acc + (o.buyer_fee_cents || 0) + (o.seller_fee_cents || 0),
+    (acc, o) =>
+      acc +
+      ((o as { settled_buyer_fee_cents?: number | null }).settled_buyer_fee_cents ?? o.buyer_fee_cents ?? 0) +
+      ((o as { settled_seller_fee_cents?: number | null }).settled_seller_fee_cents ?? o.seller_fee_cents ?? 0),
     0,
   );
 
@@ -459,9 +471,9 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
     overdueShipments: Array.isArray(overdueRows) ? overdueRows.length : 0,
     systemStatus: {
       dbOk: !userErr,
-      authOk: true,
-      storageOk: true,
-      realtimeOk: true,
+      authOk: !userErr,
+      storageOk: !storageErr,
+      realtimeOk: !userErr,
     },
   };
 }
@@ -474,7 +486,8 @@ export async function getAdminUsersList(options?: {
   status?: string;
   role?: string;
 }): Promise<AdminUserRow[]> {
-  if (!(await isPlatformAdmin())) return [];
+  const access = await getPlatformStaffAccess();
+  if (!access.isAdmin) return [];
   const sb = getAdminServiceClient();
 
   let query = sb
@@ -552,10 +565,12 @@ export async function getAdminUsersList(options?: {
 }
 
 /**
- * Revenue, GMV, and ledger breakdown across all platform transactions.
+ * Revenue, GMV, and ledger breakdown across platform transactions.
+ * Aggregate totals reflect all orders cleanly while recentTransactions caps at 100 rows.
  */
 export async function getAdminFinancialStats(): Promise<AdminFinancialStats> {
-  if (!(await isPlatformAdmin())) {
+  const access = await getPlatformStaffAccess();
+  if (!access.canAdjudicateFinance) {
     return {
       gmvCents: 0,
       heldEscrowCents: 0,
@@ -567,11 +582,45 @@ export async function getAdminFinancialStats(): Promise<AdminFinancialStats> {
   }
 
   const sb = getAdminServiceClient();
-  const { data: orders } = await sb
-    .from("orders")
-    .select("id, amount_cents, deposit_cents, buyer_fee_cents, seller_fee_cents, status, created_at, buyer_id, seller_id, title_snapshot")
-    .order("created_at", { ascending: false })
-    .limit(100);
+  const [{ data: allOrderAggs }, { data: orders }] = await Promise.all([
+    sb
+      .from("orders")
+      .select("amount_cents, buyer_fee_cents, seller_fee_cents, settled_buyer_fee_cents, settled_seller_fee_cents, status"),
+    sb
+      .from("orders")
+      .select("id, amount_cents, deposit_cents, buyer_fee_cents, seller_fee_cents, settled_buyer_fee_cents, settled_seller_fee_cents, status, created_at, buyer_id, seller_id, title_snapshot")
+      .order("created_at", { ascending: false })
+      .limit(100),
+  ]);
+
+  let gmvCents = 0;
+  let heldEscrowCents = 0;
+  let platformFeesCents = 0;
+  let completedOrdersCount = 0;
+
+  const aggRows = (allOrderAggs ?? []) as {
+    amount_cents: number;
+    buyer_fee_cents: number;
+    seller_fee_cents: number;
+    settled_buyer_fee_cents: number | null;
+    settled_seller_fee_cents: number | null;
+    status: string;
+  }[];
+
+  for (const o of aggRows) {
+    if (o.status !== "cancelled" && o.status !== "refunded") {
+      gmvCents += o.amount_cents || 0;
+    }
+    if (["deposit_held", "funds_held", "dispatched", "inspection", "disputed"].includes(o.status)) {
+      heldEscrowCents += o.amount_cents || 0;
+    }
+    if (o.status === "released") {
+      platformFeesCents +=
+        (o.settled_buyer_fee_cents ?? o.buyer_fee_cents ?? 0) +
+        (o.settled_seller_fee_cents ?? o.seller_fee_cents ?? 0);
+      completedOrdersCount += 1;
+    }
+  }
 
   const orderRows = (orders ?? []) as {
     id: string;
@@ -579,6 +628,8 @@ export async function getAdminFinancialStats(): Promise<AdminFinancialStats> {
     deposit_cents: number;
     buyer_fee_cents: number;
     seller_fee_cents: number;
+    settled_buyer_fee_cents: number | null;
+    settled_seller_fee_cents: number | null;
     status: string;
     created_at: string;
     buyer_id: string;
@@ -589,51 +640,36 @@ export async function getAdminFinancialStats(): Promise<AdminFinancialStats> {
   const partyIds = [...new Set(orderRows.flatMap((o) => [o.buyer_id, o.seller_id]))];
   const names = await usernamesByIds(partyIds);
 
-  let gmvCents = 0;
-  let heldEscrowCents = 0;
-  let platformFeesCents = 0;
-  let completedOrdersCount = 0;
-
-  const recentTransactions: AdminTransactionRow[] = orderRows.map((o) => {
-    if (o.status !== "cancelled") {
-      gmvCents += o.amount_cents;
-    }
-    if (["funds_held", "deposit_held", "dispatched", "picked_up", "delivered"].includes(o.status)) {
-      heldEscrowCents += o.amount_cents;
-    }
-    if (["released", "accepted"].includes(o.status)) {
-      platformFeesCents += (o.buyer_fee_cents || 0) + (o.seller_fee_cents || 0);
-      completedOrdersCount += 1;
-    }
-
-    return {
-      id: o.id,
-      amountCents: o.amount_cents,
-      depositCents: o.deposit_cents,
-      feeCents: (o.buyer_fee_cents || 0) + (o.seller_fee_cents || 0),
-      status: o.status,
-      createdAt: o.created_at,
-      buyerUsername: names.get(o.buyer_id) ?? null,
-      sellerUsername: names.get(o.seller_id) ?? null,
-      titleSnapshot: o.title_snapshot,
-    };
-  });
+  const recentTransactions: AdminTransactionRow[] = orderRows.map((o) => ({
+    id: o.id,
+    amountCents: o.amount_cents,
+    depositCents: o.deposit_cents,
+    feeCents:
+      (o.settled_buyer_fee_cents ?? o.buyer_fee_cents ?? 0) +
+      (o.settled_seller_fee_cents ?? o.seller_fee_cents ?? 0),
+    status: o.status,
+    createdAt: o.created_at,
+    buyerUsername: names.get(o.buyer_id) ?? null,
+    sellerUsername: names.get(o.seller_id) ?? null,
+    titleSnapshot: o.title_snapshot,
+  }));
 
   return {
     gmvCents,
     heldEscrowCents,
     platformFeesCents,
     completedOrdersCount,
-    totalOrdersCount: orderRows.length,
+    totalOrdersCount: aggRows.length,
     recentTransactions,
   };
 }
 
 /**
- * System health, database row counts, and pulse check.
+ * System health, database row counts, and honest cron/storage check.
  */
 export async function getSystemHealthStats(): Promise<SystemHealthStats> {
-  if (!(await isPlatformAdmin())) {
+  const access = await getPlatformStaffAccess();
+  if (!access.isAdmin) {
     return {
       tableCounts: {
         profiles: 0,
@@ -649,7 +685,7 @@ export async function getSystemHealthStats(): Promise<SystemHealthStats> {
         guides: 0,
       },
       dbLatencyMs: 0,
-      cronHealthy: true,
+      cronHealthy: false,
     };
   }
 
@@ -699,6 +735,72 @@ export async function getSystemHealthStats(): Promise<SystemHealthStats> {
       guides: guides ?? 0,
     },
     dbLatencyMs: latency,
-    cronHealthy: true,
+    cronHealthy: Boolean(process.env.CRON_SECRET?.trim()),
   };
+}
+
+export type UnattestedAnimalRow = {
+  creatureId: string;
+  name: string;
+  species: string | null;
+  slug: string;
+  ownerUsername: string | null;
+  vaccinationsDeclared: string | null;
+  updatedAt: string;
+};
+
+export async function getUnattestedAnimalRecords(): Promise<UnattestedAnimalRow[]> {
+  const access = await getPlatformStaffAccess();
+  if (!access.canReviewVerifications) return [];
+  const sb = getAdminServiceClient();
+
+  const { data: rows } = await sb
+    .from("animal_records")
+    .select("creature_id, vaccinations_declared, updated_at, vet_attested_at")
+    .is("vet_attested_at", null)
+    .order("updated_at", { ascending: false })
+    .limit(40);
+
+  const recs = (rows ?? []) as {
+    creature_id: string;
+    vaccinations_declared: string | null;
+    updated_at: string;
+  }[];
+  if (recs.length === 0) return [];
+
+  const creatureIds = recs.map((r) => r.creature_id);
+  const { data: creatures } = await sb
+    .from("creatures")
+    .select("id, name, species, slug, owner_id")
+    .in("id", creatureIds);
+
+  const creatureMap = new Map(
+    ((creatures ?? []) as {
+      id: string;
+      name: string;
+      species: string | null;
+      slug: string;
+      owner_id: string;
+    }[]).map((c) => [c.id, c]),
+  );
+
+  const ownerNames = await usernamesByIds(
+    Array.from(creatureMap.values()).map((c) => c.owner_id),
+  );
+
+  return recs
+    .map((r) => {
+      const c = creatureMap.get(r.creature_id);
+      if (!c) return null;
+      return {
+        creatureId: r.creature_id,
+        name: c.name,
+        species: c.species,
+        slug: c.slug,
+        ownerUsername: ownerNames.get(c.owner_id) ?? null,
+        vaccinationsDeclared: r.vaccinations_declared,
+        updatedAt: r.updated_at,
+      };
+    })
+    .filter((row): row is UnattestedAnimalRow => Boolean(row));
 }

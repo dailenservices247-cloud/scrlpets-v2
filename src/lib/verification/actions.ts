@@ -2,7 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeSameOriginReturnUrl } from "@/lib/security/site-origin";
 import { createIdentitySession } from "./stripe-identity";
+
+function sanitizePublicEvidenceUrl(raw: string | null): { valid: boolean; value: string | null } {
+  if (!raw) return { valid: true, value: null };
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return { valid: false, value: null };
+    }
+    return { valid: true, value: parsed.toString() };
+  } catch {
+    return { valid: false, value: null };
+  }
+}
 
 export type VerificationResult =
   | { ok: true; redirectUrl?: string }
@@ -18,7 +32,8 @@ export async function startIdentityVerification(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "auth_required" };
 
-  const session = await createIdentitySession(user.id, returnUrl);
+  const safeReturnUrl = sanitizeSameOriginReturnUrl(returnUrl, "/settings/verification");
+  const session = await createIdentitySession(user.id, safeReturnUrl);
   if (!session.ok) return { ok: false, error: session.reason };
 
   const { error } = await supabase.rpc("start_identity_verification", {
@@ -44,7 +59,12 @@ export async function submitSellerProgram(
   const programType = String(formData.get("programType") ?? "");
   const credentialNumber = String(formData.get("credentialNumber") ?? "").trim();
   const issuingAuthority = String(formData.get("issuingAuthority") ?? "").trim();
-  const publicUrl = (formData.get("publicUrl") as string)?.trim() || null;
+  const rawPublicUrl = (formData.get("publicUrl") as string)?.trim() || null;
+  const parsedUrl = sanitizePublicEvidenceUrl(rawPublicUrl);
+  if (!parsedUrl.valid) {
+    return { ok: false, error: "invalid_url" };
+  }
+  const publicUrl = parsedUrl.value;
   const brandId = (formData.get("brandId") as string) || null;
   if (!programType || !credentialNumber || !issuingAuthority) {
     return { ok: false, error: "required" };
@@ -124,5 +144,56 @@ export async function reviewSellerProgram(
   });
   if (error) return { ok: false, error: error.message };
   revalidatePath("/admin");
+  return { ok: true };
+}
+
+/**
+ * Transporter US state coverage editor: writes 2-letter US region codes onto
+ * `transport_coverage` for a transport service owned by the signed-in user.
+ */
+export async function saveTransportCoverageAction(
+  serviceId: string,
+  regionCodes: string[],
+): Promise<VerificationResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "auth_required" };
+
+  const { data: svc } = await supabase
+    .from("services")
+    .select("id, owner_id, category")
+    .eq("id", serviceId)
+    .eq("owner_id", user.id)
+    .eq("category", "transport")
+    .maybeSingle();
+
+  if (!svc) return { ok: false, error: "transport_service_not_found" };
+
+  const normalized = [
+    ...new Set(
+      regionCodes
+        .map((c) => c.trim().toUpperCase())
+        .filter((c) => /^[A-Z]{2}$/.test(c)),
+    ),
+  ];
+
+  const { error: delErr } = await supabase
+    .from("transport_coverage")
+    .delete()
+    .eq("service_id", serviceId);
+  if (delErr) return { ok: false, error: delErr.message };
+
+  if (normalized.length > 0) {
+    const { error: insErr } = await supabase
+      .from("transport_coverage")
+      .insert(normalized.map((region_code) => ({ service_id: serviceId, region_code })));
+    if (insErr) return { ok: false, error: insErr.message };
+  }
+
+  revalidatePath("/settings/verification");
+  revalidatePath("/market");
+  revalidatePath("/checkout/[id]", "page");
   return { ok: true };
 }
