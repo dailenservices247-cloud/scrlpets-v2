@@ -135,10 +135,27 @@ export function ApplicationList({
                     <Link href={`/listing/${a.listingId}`} className="text-brand-link hover:underline">
                       {a.listingTitle}
                     </Link>
+                  ) : a.litterName ? (
+                    <span>Waitlist: {a.litterName}</span>
                   ) : (
                     t("generalInterest")
                   )}
                 </p>
+
+                {(a.preferredSex || a.intendedPurpose) && (
+                  <div className="mt-1 flex flex-wrap gap-1.5 text-micro text-muted-foreground">
+                    {a.preferredSex && (
+                      <span className="rounded-md bg-muted/50 px-2 py-0.5 capitalize">
+                        Pref: {a.preferredSex}
+                      </span>
+                    )}
+                    {a.intendedPurpose && (
+                      <span className="rounded-md bg-muted/50 px-2 py-0.5 capitalize">
+                        {a.intendedPurpose.replace("_", " / ")}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
                   <p>

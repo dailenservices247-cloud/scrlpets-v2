@@ -54,7 +54,40 @@ export async function exportMyData(): Promise<
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "auth_required" };
 
-  const [profile, posts, listings, comments, creatures, brands, saved] = await Promise.all([
+  const [
+    profile,
+    profileLocation,
+    posts,
+    listings,
+    comments,
+    creatures,
+    brands,
+    saved,
+    litters,
+    services,
+    serviceBookings,
+    dealContracts,
+    orders,
+    orderMessages,
+    buyerApplications,
+    reviews,
+    conversations,
+    messages,
+    follows,
+    packLinks,
+    notifications,
+    notificationPreferences,
+    savedSearches,
+    pointLedger,
+    redemptions,
+    subscriptions,
+    creatorTips,
+    promos,
+    supportTickets,
+    contentReports,
+    moderationAppeals,
+    socialConnections,
+  ] = await Promise.all([
     supabase
       .from("profiles")
       .select(
@@ -63,6 +96,7 @@ export async function exportMyData(): Promise<
       )
       .eq("id", user.id)
       .maybeSingle(),
+    supabase.rpc("my_profile_location").maybeSingle(),
     supabase.from("posts").select("*").eq("author_id", user.id),
     supabase.from("listings").select("*").eq("seller_id", user.id),
     supabase.from("comments").select("*").eq("author_id", user.id),
@@ -79,6 +113,85 @@ export async function exportMyData(): Promise<
       .eq("owner_id", user.id),
     supabase.from("brand_memberships").select("*, brands(*)").eq("profile_id", user.id),
     supabase.from("saved_posts").select("*").eq("user_id", user.id),
+    supabase.from("litters").select("*").eq("owner_id", user.id),
+    supabase.from("services").select("*").eq("owner_id", user.id),
+    supabase
+      .from("service_bookings")
+      .select("*")
+      .or(`buyer_id.eq.${user.id},provider_id.eq.${user.id}`),
+    supabase
+      .from("deal_contracts")
+      .select("*")
+      .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`),
+    // Explicit granted columns only (handover_code and raw pickup/delivery
+    // addresses/phones are column-revoked from direct SELECT).
+    supabase
+      .from("orders")
+      .select(
+        "id,buyer_id,seller_id,listing_id,title_snapshot,amount_cents,deposit_cents,transport_cents," +
+          "currency,buyer_fee_bps,seller_fee_bps,buyer_fee_cents,seller_fee_cents," +
+          "buyer_fee_credit_cents,seller_fee_credit_cents,settled_buyer_fee_cents,settled_seller_fee_cents," +
+          "remedy_cents,status,fulfilment,transporter_id,carrier,tracking_number,shipped_at,delivered_at," +
+          "dispatched_at,picked_up_at,handover_at,animal_returned_at,inspection_hours,inspection_ends_at," +
+          "settlement_branch,refund_price_cents,refund_deposit_cents,refund_transport_cents," +
+          "pickup_region,delivery_region,stock_restored,tax_cents,created_at,updated_at",
+      )
+      .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`),
+    supabase.from("order_messages").select("*").eq("sender_id", user.id),
+    supabase
+      .from("buyer_applications")
+      .select("*")
+      .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`),
+    supabase
+      .from("reviews")
+      .select("*")
+      .or(`reviewer_id.eq.${user.id},subject_id.eq.${user.id}`),
+    supabase
+      .from("conversations")
+      .select("*")
+      .or(`user_a.eq.${user.id},user_b.eq.${user.id}`),
+    supabase.from("messages").select("*").eq("sender_id", user.id),
+    supabase
+      .from("follows")
+      .select("*")
+      .or(`follower_id.eq.${user.id},following_id.eq.${user.id}`),
+    supabase
+      .from("pack_links")
+      .select("*")
+      .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`),
+    supabase.from("notifications").select("*").eq("recipient_id", user.id),
+    supabase.from("notification_preferences").select("*").eq("profile_id", user.id).maybeSingle(),
+    supabase.from("saved_searches").select("*").eq("profile_id", user.id),
+    supabase.from("point_ledger").select("*").eq("profile_id", user.id),
+    // Explicit granted columns (internal review_notes withheld from direct SELECT).
+    supabase
+      .from("redemptions")
+      .select("id,profile_id,reward_key,points_spent,status,target_post_id,reviewed_at,created_at")
+      .eq("profile_id", user.id),
+    supabase.from("subscriptions").select("*").eq("profile_id", user.id),
+    supabase
+      .from("creator_tips")
+      .select("*")
+      .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`),
+    supabase.from("promos").select("*").eq("author_id", user.id),
+    // Explicit granted columns (admin_notes withheld from direct SELECT).
+    supabase
+      .from("support_tickets")
+      .select("id,profile_id,email,name,subject,message,category,status,resolved_at,created_at")
+      .eq("profile_id", user.id),
+    supabase.from("content_reports").select("*").eq("reporter_id", user.id),
+    supabase
+      .from("moderation_appeals")
+      .select("id,appellant_id,appeal_kind,target_id,reason,status,reviewed_at,created_at")
+      .eq("appellant_id", user.id),
+    // Explicit safe columns (OAuth secret fields withheld).
+    supabase
+      .from("social_connections")
+      .select(
+        "id,profile_id,brand_id,platform,account_handle,external_account_id," +
+          "channel_rss_url,auto_syndicate,status,last_synced_at,updated_at",
+      )
+      .eq("profile_id", user.id),
   ]);
 
   // The anchor value is the owner's own data — a chip number they need for a vet
@@ -101,6 +214,7 @@ export async function exportMyData(): Promise<
         exported_at: new Date().toISOString(),
         account: { id: user.id, email: user.email, created_at: user.created_at },
         profile: profile.data ?? null,
+        profile_location: profileLocation.data ?? null,
         posts: posts.data ?? [],
         listings: listings.data ?? [],
         comments: comments.data ?? [],
@@ -110,6 +224,30 @@ export async function exportMyData(): Promise<
         })),
         brand_memberships: brands.data ?? [],
         saved_posts: saved.data ?? [],
+        litters: litters.data ?? [],
+        services: services.data ?? [],
+        service_bookings: serviceBookings.data ?? [],
+        deal_contracts: dealContracts.data ?? [],
+        orders: orders.data ?? [],
+        order_messages: orderMessages.data ?? [],
+        buyer_applications: buyerApplications.data ?? [],
+        reviews: reviews.data ?? [],
+        conversations: conversations.data ?? [],
+        messages: messages.data ?? [],
+        follows: follows.data ?? [],
+        pack_links: packLinks.data ?? [],
+        notifications: notifications.data ?? [],
+        notification_preferences: notificationPreferences.data ?? null,
+        saved_searches: savedSearches.data ?? [],
+        point_ledger: pointLedger.data ?? [],
+        redemptions: redemptions.data ?? [],
+        subscriptions: subscriptions.data ?? [],
+        creator_tips: creatorTips.data ?? [],
+        promos: promos.data ?? [],
+        support_tickets: supportTickets.data ?? [],
+        content_reports: contentReports.data ?? [],
+        moderation_appeals: moderationAppeals.data ?? [],
+        social_connections: socialConnections.data ?? [],
       },
       null,
       2,

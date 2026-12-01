@@ -72,5 +72,11 @@
 	<string>Scrlpets needs photo library access to upload photos and videos of your animals and kennel.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Scrlpets needs permission to save animal photos and pedigree certificates to your photo library.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Scrlpets needs microphone access when recording video updates of your animals.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>

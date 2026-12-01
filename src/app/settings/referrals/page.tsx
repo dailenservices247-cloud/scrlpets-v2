@@ -11,7 +11,7 @@ import { getSessionUser } from "@/lib/auth/session";
 // Same fallback as robots.ts / sitemap.ts — the link is pasted into other
 // people's apps, so it can never be a relative path or a preview host.
 const BASE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://scrlpets-v2.vercel.app"
+  process.env.NEXT_PUBLIC_SITE_URL || "https://scrlpets.com"
 ).replace(/\/$/, "");
 
 // Inviting someone is worth points; sending a link is not. The distinction is

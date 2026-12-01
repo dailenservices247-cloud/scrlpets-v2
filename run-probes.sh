@@ -1,41 +1,56 @@
 #!/usr/bin/env bash
 # run-probes.sh — executes every supabase/probes/*.probe.sql and reports the result.
 #
-# The probes are the ONLY tests of the SQL money layer: RLS, role grants,
-# settlement splits, the payout and refund queues. Twenty-one of them sat in the
-# tree with nothing anywhere executing them — not ship-verify, not package.json,
-# and there is no CI — so a green pre-ship sweep proved nothing about any of it.
-# This is the missing runner.
-#
-# Every probe is begin/…/rollback and writes nothing, so this is safe to run
-# against a live project.
-#
-# TWO ways a probe fails, and the second is the one that matters:
-#   - it raises  → the API returns an error carrying the PROBE FAILED message.
-#   - it returns no rows → it asserted NOTHING. That is a failure here, not a
-#     pass. A probe whose reporting select silently stopped emitting is exactly
-#     the silence this script exists to remove.
+# The probes test the SQL money layer: RLS, role grants, settlement splits,
+# payout/refund queues, notifications, and search privacy invariants.
+# Every probe wraps in begin/…/rollback and writes nothing.
 #
 # Usage:
-#   ./run-probes.sh                          # against scrlpets-v2-dev
-#   PROBE_PROJECT_REF=<ref> ./run-probes.sh  # against another project
+#   ./run-probes.sh                                      # auto-discovers dev ref from supabase/.temp/project-ref or .env.local
+#   PROBE_PROJECT_REF=<ref> SUPABASE_ACCESS_TOKEN=... ./run-probes.sh
 set -uo pipefail
 cd "$(dirname "$0")"
 
-# Dev by default. Probes roll back, but they exercise settlement and payout paths
-# against real fixture rows; dev is where that belongs.
-PROJECT_REF="${PROBE_PROJECT_REF:-irpayabloogarxwtjmrf}"
+resolve_project_ref() {
+  if [[ -n "${PROBE_PROJECT_REF:-}" ]]; then
+    printf '%s\n' "$PROBE_PROJECT_REF"
+    return
+  fi
+  if [[ -f "supabase/.temp/project-ref" ]]; then
+    tr -d '[:space:]' < "supabase/.temp/project-ref"
+    echo ""
+    return
+  fi
+  if [[ -f ".env.local" ]]; then
+    sed -n 's|^NEXT_PUBLIC_SUPABASE_URL=https://\([^.]*\)\.supabase\.co.*|\1|p' ".env.local" | head -n 1 | tr -d '[:space:]'
+    return
+  fi
+}
+
+PROJECT_REF="$(resolve_project_ref)"
+if [[ -z "${PROJECT_REF:-}" ]]; then
+  echo "FAIL  no Supabase target ref resolved."
+  echo "      Set PROBE_PROJECT_REF=<ref> or configure NEXT_PUBLIC_SUPABASE_URL in .env.local."
+  exit 1
+fi
+
 API="https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query"
 
-# Exactly one keychain item carries this service, but -a is still passed on the
-# read: a bare -s lookup returns the FIRST match, so the day a second item is
-# added this would silently start reading the wrong token.
-TOKEN=$(security find-generic-password -s scrlpets-v2-supabase-token \
-                                       -a "${PROBE_KEYCHAIN_ACCT:-dailenhuntley}" -w 2>/dev/null) \
-  || TOKEN=$(security find-generic-password -s scrlpets-v2-supabase-token -w 2>/dev/null)
+TOKEN="${SUPABASE_ACCESS_TOKEN:-}"
+if [[ -z "${TOKEN:-}" ]] && command -v security >/dev/null 2>&1; then
+  PKG_NAME="$(node -p "require('./package.json').name" 2>/dev/null || echo "scrlpets-v2")"
+  KEYCHAIN_SVC="${PROBE_KEYCHAIN_SERVICE:-${PKG_NAME}-supabase-token}"
+  KEYCHAIN_ACCT="${PROBE_KEYCHAIN_ACCT:-${USER:-}}"
+  if [[ -n "$KEYCHAIN_ACCT" ]]; then
+    TOKEN=$(security find-generic-password -s "$KEYCHAIN_SVC" -a "$KEYCHAIN_ACCT" -w 2>/dev/null || true)
+  fi
+  if [[ -z "${TOKEN:-}" ]]; then
+    TOKEN=$(security find-generic-password -s "$KEYCHAIN_SVC" -w 2>/dev/null || true)
+  fi
+fi
 
 if [[ -z "${TOKEN:-}" ]]; then
-  echo "FAIL  no Supabase token in keychain (service: scrlpets-v2-supabase-token)."
+  echo "FAIL  no Supabase access token (SUPABASE_ACCESS_TOKEN or local keychain)."
   echo "      The probes cannot run, so this refuses to report success."
   exit 1
 fi
@@ -48,61 +63,82 @@ if [[ ${#PROBES[@]} -eq 0 ]]; then
 fi
 
 declare -a RESULTS=()
-FAIL=0
+FAILED=0
 TOTAL_ASSERTIONS=0
 
 echo "Running ${#PROBES[@]} probes against ${PROJECT_REF}"
-echo
+echo ""
 
-for probe in "${PROBES[@]}"; do
-  name=$(basename "$probe" .probe.sql)
-  start=$SECONDS
+for file in "${PROBES[@]}"; do
+  name=$(basename "$file" .probe.sql)
+  t0=$(date +%s)
 
-  body=$(python3 -c 'import json,sys;print(json.dumps({"query":open(sys.argv[1]).read()}))' "$probe") || {
-    RESULTS+=("FAIL  ${name} — could not encode probe")
-    FAIL=1; continue
+  sql=$(cat "$file")
+  payload=$(node -e 'process.stdout.write(JSON.stringify({query: process.argv[1]}))' -- "$sql")
+
+  response=$(curl -sS -w "\n%{http_code}" -X POST "$API" \
+    -H "Authorization: Bearer $TOKEN" \
+    -H "Content-Type: application/json" \
+    --data-binary "$payload" 2>&1) || {
+    echo "FAIL  $name — curl error: $response"
+    RESULTS+=("FAIL  $name — curl error")
+    FAILED=1
+    continue
   }
 
-  verdict=$(curl -sS --max-time 180 -X POST "$API" \
-      -H "Authorization: Bearer ${TOKEN}" \
-      -H "Content-Type: application/json" \
-      -d "$body" 2>/dev/null | python3 -c '
-import json, sys
-raw = sys.stdin.read()
-try:
-    d = json.loads(raw)
-except Exception:
-    print("FAIL|no parseable response from the API")
-    sys.exit(0)
-if isinstance(d, dict):
-    msg = d.get("message") or d.get("error") or json.dumps(d)
-    print("FAIL|" + " ".join(str(msg).split())[:400])
-elif not isinstance(d, list) or len(d) == 0:
-    print("FAIL|probe returned no rows — it asserted nothing")
-else:
-    print("PASS|%d" % len(d))
-')
+  http_code=$(printf '%s\n' "$response" | tail -n1)
+  body=$(printf '%s\n' "$response" | sed '$d')
+  elapsed=$(( $(date +%s) - t0 ))
 
-  elapsed=$((SECONDS-start))
-  case "$verdict" in
-    PASS\|*)
-      n=${verdict#PASS|}
-      TOTAL_ASSERTIONS=$((TOTAL_ASSERTIONS + n))
-      RESULTS+=("PASS  ${name}  (${n} assertions, ${elapsed}s)")
+  if [[ "$http_code" -lt 200 || "$http_code" -ge 300 ]]; then
+    err_msg=$(node -e '
+      try { const d = JSON.parse(process.argv[1]); console.log(d.message || d.error || process.argv[1]); }
+      catch { console.log(process.argv[1]); }
+    ' "$body")
+    echo "FAIL  $name  (${elapsed}s) — HTTP $http_code: $err_msg"
+    RESULTS+=("FAIL  $name  (${elapsed}s) — $err_msg")
+    FAILED=1
+    continue
+  fi
+
+  parsed=$(node -e '
+    const d = JSON.parse(process.argv[1]);
+    if (!Array.isArray(d) || d.length === 0) { console.log("NO_ROWS"); process.exit(0); }
+    const msgs = d.map(r => (r && typeof r === "object" ? Object.values(r)[0] : r)).filter(Boolean);
+    const lines = msgs.flatMap(m => String(m).split(/\r?\n/)).map(s => s.trim()).filter(Boolean);
+    if (lines.length === 0) { console.log("EMPTY_MSG"); process.exit(0); }
+    console.log("OK:" + lines.length);
+  ' "$body") || {
+    echo "FAIL  $name  (${elapsed}s) — unexpected response shape: $body"
+    RESULTS+=("FAIL  $name  (${elapsed}s) — unparseable response")
+    FAILED=1
+    continue
+  }
+
+  case "$parsed" in
+    NO_ROWS|EMPTY_MSG)
+      echo "FAIL  $name  (${elapsed}s) — probe returned no assertion output (silent skip blocked)"
+      RESULTS+=("FAIL  $name  (${elapsed}s) — returned 0 assertions")
+      FAILED=1
       ;;
-    *)
-      RESULTS+=("FAIL  ${name}  (${elapsed}s) — ${verdict#FAIL|}")
-      FAIL=1
+    OK:*)
+      count=${parsed#OK:}
+      TOTAL_ASSERTIONS=$(( TOTAL_ASSERTIONS + count ))
+      RESULTS+=("PASS  $name  ($count assertions, ${elapsed}s)")
       ;;
   esac
 done
 
 echo "===== PROBE SUMMARY ====="
-printf '%s\n' "${RESULTS[@]}"
+for r in "${RESULTS[@]}"; do
+  echo "$r"
+done
 echo "========================="
 echo "${#PROBES[@]} probes, ${TOTAL_ASSERTIONS} assertions, project ${PROJECT_REF}"
-if [[ $FAIL -eq 1 ]]; then
+
+if (( FAILED )); then
   echo "RESULT: PROBES FAILED"
   exit 1
 fi
+
 echo "RESULT: ALL PROBES PASS"

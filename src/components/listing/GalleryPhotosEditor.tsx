@@ -58,7 +58,7 @@ export function GalleryPhotosEditor({
     const res = await uploadMedia(file, userId);
     if ("error" in res || res.kind !== "image") {
       setBusy(false);
-      setErr("type");
+      setErr("error" in res ? res.error : "type");
       return;
     }
     if (listingId) {
@@ -151,7 +151,7 @@ export function GalleryPhotosEditor({
           {busy ? tCompose("uploading") : t("addGalleryPhoto")}
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
             onChange={handleAdd}
             className="mt-1 block w-full min-w-0 max-w-full text-sm"
             disabled={busy}
@@ -163,6 +163,8 @@ export function GalleryPhotosEditor({
         <p className="text-destructive text-sm" data-testid="gallery-editor-error">
           {err === "type"
             ? t("galleryPhotoTypeError")
+            : err === "heic_unsupported"
+              ? tCompose("uploadError.heic_unsupported")
             : err === "gallery_full"
               ? t("galleryLimitReached")
               : t("galleryAddError")}

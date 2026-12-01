@@ -5,15 +5,26 @@ import { createClient } from "@/lib/supabase/server";
 
 export type ApplicationResult = { ok: true } | { ok: false; error: string };
 
+export type BreederScreeningInput = {
+  litterId?: string | null;
+  livingSituation?: "house" | "apartment" | "condo" | "farm" | "other" | null;
+  hasYard?: boolean | null;
+  otherPets?: string | null;
+  experienceLevel?: "first_time" | "some_experience" | "experienced" | null;
+  preferredSex?: "any" | "male" | "female" | null;
+  intendedPurpose?: "companion" | "show_breeding" | "working_sport" | "therapy" | null;
+};
+
 /**
- * D13: submit an application (listingId set) or join a seller's waitlist
- * (listingId null). RLS enforces buyer identity, suspension and blocks —
- * this only shapes the row.
+ * D13: submit an application (listingId set), a litter waitlist (litterId set),
+ * or a general seller waitlist (both null). RLS enforces buyer identity,
+ * suspension and blocks — this only shapes the row.
  */
 export async function submitApplication(
   sellerId: string,
   listingId: string | null,
   message: string,
+  opts?: BreederScreeningInput,
 ): Promise<ApplicationResult> {
   const supabase = await createClient();
   const {
@@ -21,11 +32,20 @@ export async function submitApplication(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "auth_required" };
 
+  const litterId = listingId ? null : (opts?.litterId ?? null);
+
   const { error } = await supabase.from("buyer_applications").insert({
     buyer_id: user.id,
     seller_id: sellerId,
     listing_id: listingId,
+    litter_id: litterId,
     message: message.trim() || null,
+    living_situation: opts?.livingSituation || null,
+    has_yard: opts?.hasYard ?? null,
+    other_pets: opts?.otherPets?.trim().slice(0, 300) || null,
+    experience_level: opts?.experienceLevel || null,
+    preferred_sex: opts?.preferredSex || null,
+    intended_purpose: opts?.intendedPurpose || null,
   });
   if (error) {
     return {
@@ -35,6 +55,7 @@ export async function submitApplication(
   }
   revalidatePath("/applications");
   if (listingId) revalidatePath(`/listing/${listingId}`);
+  if (litterId) revalidatePath(`/litters/${litterId}`);
   return { ok: true };
 }
 

@@ -5,6 +5,7 @@ import { AppPage } from "@/components/app/AppPage";
 import { SavedSearchPanel } from "@/components/search/SavedSearchPanel";
 import { SearchFiltersBar } from "@/components/search/SearchFiltersBar";
 import { getSessionUser } from "@/lib/auth/session";
+import { geocodeUsLocation } from "@/lib/location/geocode";
 import { parsePriceCents } from "@/lib/compose/validation";
 import {
   hasActiveFilters,
@@ -77,8 +78,15 @@ export default async function SearchPage({
   const city = rawCity?.trim() || undefined;
   const postalCode = rawPostalCode?.trim().toUpperCase() || undefined;
   const radiusMiles = parseRadiusMiles(rawRadiusMiles);
-  const latitude = parseCoordinate(rawLat, "lat");
-  const longitude = parseCoordinate(rawLng, "lon");
+  let latitude = parseCoordinate(rawLat, "lat");
+  let longitude = parseCoordinate(rawLng, "lon");
+  if ((latitude == null || longitude == null) && radiusMiles != null && (postalCode || city || stateCode)) {
+    const geo = await geocodeUsLocation({ city, stateCode, postalCode });
+    if (geo) {
+      latitude = geo.latitude;
+      longitude = geo.longitude;
+    }
+  }
   const healthClearedOnly = healthCleared === "1" || healthCleared === "true";
 
   const filters = {
@@ -136,6 +144,7 @@ export default async function SearchPage({
         maxPrice={maxPrice ?? ""}
         stateCode={stateCode ?? ""}
         city={city ?? ""}
+        postalCode={postalCode ?? ""}
         radiusMiles={radiusMiles != null ? String(radiusMiles) : ""}
         lat={latitude != null ? String(latitude) : ""}
         lng={longitude != null ? String(longitude) : ""}

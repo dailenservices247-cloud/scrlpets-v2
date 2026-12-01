@@ -5,7 +5,15 @@ import { getTranslations } from "next-intl/server";
 // and left /install reachable exactly once ever — its only inbound link was on
 // /onboarding, which redirects away as soon as onboarded_at is set.
 const GROUPS = [
-  { key: "legal", links: [["terms", "/terms"], ["privacy", "/privacy"]] },
+  {
+    key: "legal",
+    links: [
+      ["terms", "/terms"],
+      ["privacy", "/privacy"],
+      ["disputePolicy", "/dispute-policy"],
+      ["security", "/security"],
+    ],
+  },
   {
     key: "help",
     links: [["support", "/support"], ["faq", "/faq"], ["guidelines", "/guidelines"]],

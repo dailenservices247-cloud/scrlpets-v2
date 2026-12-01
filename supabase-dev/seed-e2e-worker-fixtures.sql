@@ -1,4 +1,4 @@
--- E2E per-worker fixture accounts — DEV PROJECT ONLY (irpayabloogarxwtjmrf).
+-- E2E per-worker fixture accounts — DEV PROJECT ONLY (<dev-project-ref>).
 --
 -- Why these exist: the whole Playwright suite used to sign in as the same two
 -- or three accounts, so any worker parallelism collided on Supabase auth at

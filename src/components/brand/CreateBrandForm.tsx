@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 export function CreateBrandForm() {
   const [name, setName] = useState("");
   const [brandType, setBrandType] = useState(BRAND_TYPE_OPTIONS[0].value);
+  const [city, setCity] = useState("");
+  const [stateCode, setStateCode] = useState("");
+  const [postalCode, setPostalCode] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -17,6 +20,9 @@ export function CreateBrandForm() {
     const fd = new FormData();
     fd.set("name", name);
     fd.set("brandType", brandType);
+    if (city.trim()) fd.set("city", city);
+    if (stateCode.trim()) fd.set("stateCode", stateCode);
+    if (postalCode.trim()) fd.set("postalCode", postalCode);
     // On success createBrand redirects (throws NEXT_REDIRECT); it only returns on failure.
     const res = await createBrand(fd);
     setBusy(false);
@@ -52,6 +58,31 @@ export function CreateBrandForm() {
           ))}
         </select>
       </label>
+      <div className="grid grid-cols-3 gap-2">
+        <input
+          className="rounded border border-input bg-transparent p-2 text-sm"
+          placeholder="City (optional)"
+          aria-label="City"
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+        />
+        <input
+          className="rounded border border-input bg-transparent p-2 text-sm uppercase"
+          placeholder="State (OH)"
+          aria-label="State"
+          maxLength={16}
+          value={stateCode}
+          onChange={(e) => setStateCode(e.target.value)}
+        />
+        <input
+          className="rounded border border-input bg-transparent p-2 text-sm"
+          placeholder="ZIP"
+          aria-label="Postal code"
+          maxLength={16}
+          value={postalCode}
+          onChange={(e) => setPostalCode(e.target.value)}
+        />
+      </div>
       {err && <p className="text-sm text-destructive">{err}</p>}
       <Button type="submit" disabled={busy} data-testid="brand-create-submit">
         Create brand

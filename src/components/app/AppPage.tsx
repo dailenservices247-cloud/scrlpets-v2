@@ -6,6 +6,7 @@ import { Footer } from "./Footer";
 import { SideNav } from "./SideNav";
 import { RightRail } from "./RightRail";
 import { NotificationAnnouncer } from "@/components/notifications/NotificationAnnouncer";
+import { MobileBridgeBootstrap } from "@/components/mobile/MobileBridgeBootstrap";
 import { getSessionUser } from "@/lib/auth/session";
 import { getUnreadCount } from "@/lib/notifications/queries";
 import { getUnreadConversationCount } from "@/lib/messaging/queries";
@@ -83,6 +84,7 @@ export async function AppPage({
           It seeds its own baseline from the first poll, so no server read is
           added to every page render. */}
       {showBottomNav && <NotificationAnnouncer />}
+      {showBottomNav && <MobileBridgeBootstrap signedIn={Boolean(user)} />}
       {showBottomNav && <BottomNav unreadMessages={unreadMessages} />}
     </div>
   );

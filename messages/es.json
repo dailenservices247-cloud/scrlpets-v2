@@ -160,7 +160,8 @@
     "uploadError": {
       "type": "Ese tipo de archivo no es compatible. Usa una foto JPEG, PNG o WEBP, o un video MP4, WEBM o MOV.",
       "size": "Ese archivo es demasiado grande. Las fotos admiten hasta 5MB y los videos hasta 50MB.",
-      "process": "No pudimos preparar esa foto para subirla. Prueba con otra."
+      "process": "No pudimos preparar esa foto para subirla. Prueba con otra.",
+      "heic_unsupported": "No pudimos convertir esa foto HEIC en este navegador. Prueba con una foto JPEG, PNG o WEBP."
     },
     "errorSellerUnverified": "Publicar un animal requiere una cuenta de vendedor verificada. La verificación de identidad todavía no está activada, así que esto no es algo que puedas completar ahora — no hay ningún problema con lo que escribiste.",
     "groupPublicNotice": "Las publicaciones de grupo son públicas. Todos las ven también en el feed principal, con la etiqueta del grupo.",
@@ -483,7 +484,11 @@
       "inquiry": "preguntó por tu anuncio",
       "pack_invite": "quiere unirse a tu manada",
       "pack_accepted": "se unió a tu manada",
-      "saved_search_match": "publicó un anuncio que coincide con tu búsqueda guardada"
+      "saved_search_match": "publicó un anuncio que coincide con tu búsqueda guardada",
+      "message": "te envió un mensaje directo",
+      "order_update": "actualizó tu pedido con pago retenido",
+      "service_booking": "actualizó una solicitud de reserva de servicio",
+      "application_update": "actualizó tu solicitud"
     },
     "andOthers": "y {count, plural, one {# persona más} other {# personas más}}",
     "clearAll": "Borrar todo",
@@ -2201,7 +2206,9 @@
     "legal": {
       "title": "Legal",
       "terms": "Términos",
-      "privacy": "Aviso de privacidad"
+      "privacy": "Aviso de privacidad",
+      "disputePolicy": "Política de disputas",
+      "security": "Centro de seguridad"
     },
     "help": {
       "title": "Ayuda",

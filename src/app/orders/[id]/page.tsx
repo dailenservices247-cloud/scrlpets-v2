@@ -111,24 +111,31 @@ export default async function OrderPage({
     line_total_cents: number;
   }[];
 
-  // Check if buyer has an active reviewable handover matching this seller
-  const pendingReview = isBuyer
-    ? reviewableHandovers.find((h) => h.sellerId === order.seller_id)
-    : null;
-
-  // If already released and buyer, check for existing review to display badge
-  let existingReview: { id: string; rating: number; title: string | null } | null = null;
-  if (isBuyer && order.status === "released" && !pendingReview) {
-    const { data: rev } = await supabase
-      .from("reviews")
-      .select("id,rating,title")
-      .eq("reviewer_id", user.id)
-      .eq("subject_id", order.seller_id)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    existingReview = rev as { id: string; rating: number; title: string | null } | null;
+  // Check order-linked review directly when released (covers Direct Checkout, Cart, and Service orders),
+  // or fall back to an application-based pending handover match.
+  let existingOrderReview: { id: string; rating: number; title: string | null } | null = null;
+  let sellerProfileUsername: string | null = null;
+  if (isBuyer && order.status === "released") {
+    const [{ data: rev }, { data: sellerProf }] = await Promise.all([
+      supabase
+        .from("reviews")
+        .select("id,rating,title")
+        .eq("order_id", order.id)
+        .maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("username")
+        .eq("id", order.seller_id)
+        .maybeSingle(),
+    ]);
+    existingOrderReview = rev as { id: string; rating: number; title: string | null } | null;
+    sellerProfileUsername = (sellerProf as { username?: string } | null)?.username ?? null;
   }
+
+  const pendingReview = isBuyer && !existingOrderReview
+    ? reviewableHandovers.find((h) => h.sellerId === order.seller_id) ?? null
+    : null;
+  const canLeaveOrderReview = isBuyer && order.status === "released" && !existingOrderReview;
 
   const currency = order.currency ?? "usd";
 
@@ -208,7 +215,7 @@ export default async function OrderPage({
         {/* Completed Order Review Banner / Form */}
         {order.status === "released" && isBuyer && (
           <section className="premium-panel rounded-2xl p-4" data-testid="order-completed-review-section">
-            {pendingReview ? (
+            {canLeaveOrderReview ? (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2">
                   <span className="grid size-8 place-items-center rounded-xl bg-amber-500/20 text-amber-500">
@@ -216,7 +223,7 @@ export default async function OrderPage({
                   </span>
                   <div>
                     <h2 className="text-sm font-semibold text-foreground">
-                      Leave a Verified Review for @{pendingReview.sellerUsername ?? "Seller"}
+                      Leave a Verified Review for @{pendingReview?.sellerUsername ?? sellerProfileUsername ?? "Seller"}
                     </h2>
                     <p className="text-micro text-muted-foreground">
                       Transaction completed &amp; funds released. Share your verified experience.
@@ -224,13 +231,13 @@ export default async function OrderPage({
                   </div>
                 </div>
                 <ReviewForm
-                  applicationId={pendingReview.applicationId}
-                  subjectId={pendingReview.sellerId}
-                  sellerUsername={pendingReview.sellerUsername}
-                  listingTitle={pendingReview.listingTitle ?? order.title_snapshot}
+                  orderId={order.id}
+                  subjectId={order.seller_id}
+                  sellerUsername={pendingReview?.sellerUsername ?? sellerProfileUsername}
+                  listingTitle={pendingReview?.listingTitle ?? order.title_snapshot}
                 />
               </div>
-            ) : existingReview ? (
+            ) : existingOrderReview ? (
               <div className="flex items-center gap-3">
                 <span className="grid size-8 place-items-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="size-5" aria-hidden />
@@ -238,7 +245,7 @@ export default async function OrderPage({
                 <div>
                   <p className="text-sm font-semibold text-foreground">Verified Review Submitted</p>
                   <p className="text-xs text-muted-foreground">
-                    {"★".repeat(existingReview.rating)} · {existingReview.title ? `"${existingReview.title}"` : "Thank you for rating!"}
+                    {"★".repeat(existingOrderReview.rating)} · {existingOrderReview.title ? `"${existingOrderReview.title}"` : "Thank you for rating!"}
                   </p>
                 </div>
               </div>

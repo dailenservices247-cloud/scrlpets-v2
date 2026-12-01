@@ -22,7 +22,7 @@ const REPORT_URI_BODY = JSON.stringify({
     "effective-directive": "media-src",
     "original-policy": "default-src 'self'",
     disposition: "enforce",
-    "blocked-uri": "https://irpayabloogarxwtjmrf.supabase.co/storage/v1/object/public/media/a.mov",
+    "blocked-uri": "https://example-project.supabase.co/storage/v1/object/public/media/a.mov",
     "status-code": 200,
   },
 });
@@ -89,7 +89,7 @@ describe("parseCspReports", () => {
     expect(parseCspReports(REPORT_URI_BODY)).toEqual([
       {
         directive: "media-src",
-        blockedUrl: "https://irpayabloogarxwtjmrf.supabase.co",
+        blockedUrl: "https://example-project.supabase.co",
         documentPath: "/watch/reel/abc",
         disposition: "enforce",
       },

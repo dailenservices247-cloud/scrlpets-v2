@@ -1,5 +1,5 @@
 -- E2E CLEANUP. Destructive, and this project's database is production
--- (see A10: dev and prod share `irpayabloogarxwtjmrf`).
+-- (see A10: dev and prod share `<dev-project-ref>`).
 --
 -- Approved and run by Dailen on 2026-07-27. Counts before the run:
 --   listings   74 of 78  E2E leftovers

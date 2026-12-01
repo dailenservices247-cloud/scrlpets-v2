@@ -41,6 +41,8 @@ describe("guest access contract", () => {
     "/services",
     "/groups",
     "/groups/german-shepherds",
+    "/dispute-policy",
+    "/security",
   ])("keeps discovery route %s public", (pathname) => {
     expect(isProtectedPath(pathname)).toBe(false);
   });

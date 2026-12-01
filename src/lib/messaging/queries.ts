@@ -19,8 +19,52 @@ export type InboxRow = {
  * the message rows (they are a party to the conversation), so the guarantee
  * that a declined opener never reaches the main inbox is this filter's job.
  */
+type InboxSummaryRow = {
+  conversation_id: string;
+  user_a: string;
+  user_b: string;
+  status: string;
+  initiated_by: string | null;
+  accepted_at: string | null;
+  created_at: string;
+  last_body: string | null;
+  last_sender_id: string | null;
+  last_created_at: string | null;
+  is_unread: boolean;
+};
+
 export async function getInbox(userId: string): Promise<InboxRow[]> {
   const supabase = await createClient();
+  if (typeof supabase.rpc === "function") {
+    const { data: rpcRows, error: rpcErr } = await supabase.rpc("inbox_conversation_summaries");
+    if (!rpcErr && Array.isArray(rpcRows)) {
+      const visible = (rpcRows as InboxSummaryRow[]).filter(
+        (c) => c.status === "active" || (c.status === "request" && c.initiated_by === userId),
+      );
+      if (!visible.length) return [];
+      const otherIds = [...new Set(visible.map((c) => (c.user_a === userId ? c.user_b : c.user_a)))];
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("id,username,display_name")
+        .in("id", otherIds);
+      const pMap = new Map((profiles ?? []).map((p) => [p.id, p]));
+      return visible
+        .map((c) => {
+          const otherId = c.user_a === userId ? c.user_b : c.user_a;
+          const p = pMap.get(otherId);
+          return {
+            id: c.conversation_id,
+            otherUsername: p?.username ?? "unknown",
+            otherDisplayName: p?.display_name ?? null,
+            lastBody: c.last_body ?? null,
+            lastAt: c.last_created_at ?? null,
+            pending: c.status === "request",
+          };
+        })
+        .sort((a, b) => (b.lastAt ?? "").localeCompare(a.lastAt ?? ""));
+    }
+  }
+
   const { data: convs } = await supabase
     .from("conversations")
     .select("id,user_a,user_b,status,initiated_by")
@@ -75,6 +119,39 @@ export type MessageRequestRow = {
  */
 export async function getMessageRequests(userId: string): Promise<MessageRequestRow[]> {
   const supabase = await createClient();
+  if (typeof supabase.rpc === "function") {
+    const { data: rpcRows, error: rpcErr } = await supabase.rpc("inbox_conversation_summaries");
+    if (!rpcErr && Array.isArray(rpcRows)) {
+      const incoming = (rpcRows as InboxSummaryRow[]).filter(
+        (c) => c.status === "request" && c.initiated_by !== userId,
+      );
+      if (!incoming.length) return [];
+      const senderIds = [
+        ...new Set(
+          incoming.map((c) => c.initiated_by ?? (c.user_a === userId ? c.user_b : c.user_a)),
+        ),
+      ];
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("id,username,display_name")
+        .in("id", senderIds);
+      const pMap = new Map((profiles ?? []).map((p) => [p.id, p]));
+      return incoming
+        .map((c) => {
+          const senderId = c.initiated_by ?? (c.user_a === userId ? c.user_b : c.user_a);
+          const p = pMap.get(senderId);
+          return {
+            id: c.conversation_id,
+            fromUsername: p?.username ?? "unknown",
+            fromDisplayName: p?.display_name ?? null,
+            preview: c.last_body ?? null,
+            sentAt: c.last_created_at ?? null,
+          };
+        })
+        .sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? ""));
+    }
+  }
+
   const { data: convs } = await supabase
     .from("conversations")
     .select("id,user_a,user_b,initiated_by")
@@ -255,6 +332,15 @@ export async function getMyReceiptSetting(meId: string): Promise<boolean> {
  */
 export async function getUnreadConversationCount(userId: string): Promise<number> {
   const supabase = await createClient();
+  if (typeof supabase.rpc === "function") {
+    const { data: rpcRows, error: rpcErr } = await supabase.rpc("inbox_conversation_summaries");
+    if (!rpcErr && Array.isArray(rpcRows)) {
+      return (rpcRows as InboxSummaryRow[]).filter(
+        (c) => c.status === "active" && Boolean(c.is_unread),
+      ).length;
+    }
+  }
+
   const { data: convs } = await supabase
     .from("conversations")
     .select("id")

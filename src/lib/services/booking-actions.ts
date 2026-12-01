@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { sendNotificationToUser } from "@/lib/support/email";
 
 export type BookingTransitionResult =
   | { ok: true; bookingId: string }
@@ -39,6 +40,31 @@ export async function transitionServiceBooking(input: {
 
   if (error) {
     return { ok: false, error: error.message };
+  }
+
+  try {
+    const { data: bookingRow } = await supabase
+      .from("service_bookings")
+      .select("buyer_id,provider_id")
+      .eq("id", input.bookingId)
+      .maybeSingle();
+    if (bookingRow) {
+      const b = bookingRow as { buyer_id: string; provider_id: string };
+      const recipientId = user.id === b.provider_id ? b.buyer_id : b.provider_id;
+      void sendNotificationToUser(
+        recipientId,
+        {
+          subject: `Service Booking ${input.status.charAt(0).toUpperCase() + input.status.slice(1)}`,
+          heading: "Service Booking Update",
+          body: `Your service booking status changed to ${input.status}.`,
+          actionLabel: "View Calendar",
+          actionPath: "/calendar",
+        },
+        "orders",
+      );
+    }
+  } catch {
+    // non-fatal
   }
 
   revalidatePath("/calendar");

@@ -141,6 +141,28 @@ export async function acceptDelivery(orderId: string): Promise<OrderResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("accept_delivery", { target_order: orderId });
   if (error) return { ok: false, error: error.message };
+  try {
+    const { data: o } = await supabase
+      .from("orders")
+      .select("seller_id,title_snapshot")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (o && (o as { seller_id?: string }).seller_id) {
+      void sendNotificationToUser(
+        (o as { seller_id: string }).seller_id,
+        {
+          subject: "Buyer Accepted Delivery — Payout Released",
+          heading: "Funds Released",
+          body: `The buyer confirmed delivery on "${(o as { title_snapshot?: string }).title_snapshot ?? "your order"}". Held funds have been released.`,
+          actionLabel: "View Order",
+          actionPath: `/orders/${orderId}`,
+        },
+        "orders",
+      );
+    }
+  } catch {
+    // non-fatal
+  }
   revalidatePath("/applications");
   revalidatePath("/admin");
   return { ok: true };
@@ -149,8 +171,35 @@ export async function acceptDelivery(orderId: string): Promise<OrderResult> {
 /** Either party stops the release clock pending adjudication. */
 export async function disputeOrder(orderId: string, reason: string): Promise<OrderResult> {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   const { error } = await supabase.rpc("dispute_order", { target_order: orderId, reason });
   if (error) return { ok: false, error: error.message };
+  try {
+    const { data: o } = await supabase
+      .from("orders")
+      .select("buyer_id,seller_id,title_snapshot")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (o && user) {
+      const ord = o as { buyer_id: string; seller_id: string; title_snapshot?: string };
+      const counterparty = ord.buyer_id === user.id ? ord.seller_id : ord.buyer_id;
+      void sendNotificationToUser(
+        counterparty,
+        {
+          subject: "Order Dispute Opened",
+          heading: "Held Payment Paused Under Review",
+          body: `A dispute was opened on "${ord.title_snapshot ?? "an order"}". Payouts are paused while staff review the record.`,
+          actionLabel: "Open Order",
+          actionPath: `/orders/${orderId}`,
+        },
+        "orders",
+      );
+    }
+  } catch {
+    // non-fatal
+  }
   revalidatePath("/applications");
   revalidatePath("/admin");
   return { ok: true };
@@ -220,6 +269,28 @@ export async function confirmSupplyDelivery(orderId: string): Promise<OrderResul
   const supabase = await createClient();
   const { error } = await supabase.rpc("confirm_supply_delivery", { target_order: orderId });
   if (error) return { ok: false, error: error.message };
+  try {
+    const { data: order } = await supabase
+      .from("orders")
+      .select("seller_id,title_snapshot")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (order) {
+      void sendNotificationToUser(
+        (order as { seller_id: string }).seller_id,
+        {
+          subject: "Supply Delivery Confirmed — Scrlpets",
+          heading: "Delivery Confirmed",
+          body: `The buyer confirmed delivery for "${(order as { title_snapshot?: string }).title_snapshot ?? "your order"}".`,
+          actionLabel: "View Order",
+          actionPath: `/orders/${orderId}`,
+        },
+        "orders",
+      );
+    }
+  } catch {
+    // non-fatal
+  }
   revalidatePath(`/orders/${orderId}`);
   revalidatePath("/applications");
   return { ok: true };
@@ -236,6 +307,28 @@ export async function requestSupplyReturn(
     reason,
   });
   if (error) return { ok: false, error: error.message };
+  try {
+    const { data: order } = await supabase
+      .from("orders")
+      .select("seller_id,title_snapshot")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (order) {
+      void sendNotificationToUser(
+        (order as { seller_id: string }).seller_id,
+        {
+          subject: "Return Requested — Scrlpets",
+          heading: "Supply Return Requested",
+          body: `A buyer requested a return for "${(order as { title_snapshot?: string }).title_snapshot ?? "your order"}".`,
+          actionLabel: "Review Order",
+          actionPath: `/orders/${orderId}`,
+        },
+        "orders",
+      );
+    }
+  } catch {
+    // non-fatal
+  }
   revalidatePath(`/orders/${orderId}`);
   revalidatePath("/applications");
   revalidatePath("/admin");

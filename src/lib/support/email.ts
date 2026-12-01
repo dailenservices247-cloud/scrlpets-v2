@@ -1,3 +1,5 @@
+import { resolveCanonicalSiteOrigin } from "@/lib/security/site-origin";
+
 /**
  * Support confirmation email — Resend.
  *
@@ -115,10 +117,27 @@ export async function sendTransactionalNotification({
   }
 }
 
-/** Looks up user email via service-role auth admin and sends notification. */
+export type NotificationPreferenceCategory =
+  | "orders"
+  | "messages"
+  | "milestones"
+  | "packActivity";
+
+export type UserNotificationEmailInput =
+  | Omit<TransactionalEmailParams, "toEmail">
+  | {
+      subject: string;
+      heading: string;
+      body: string | string[];
+      actionLabel?: string;
+      actionPath?: string;
+    };
+
+/** Looks up user email via service-role auth admin, checks notification_preferences, and sends notification. */
 export async function sendNotificationToUser(
   userId: string,
-  emailParams: Omit<TransactionalEmailParams, "toEmail">,
+  emailParams: UserNotificationEmailInput,
+  category: NotificationPreferenceCategory = "orders",
 ): Promise<{ sent: boolean }> {
   try {
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -126,13 +145,52 @@ export async function sendNotificationToUser(
     if (!serviceKey || !url) return { sent: false };
 
     const { createClient } = await import("@supabase/supabase-js");
-    const supabase = createClient(url, serviceKey);
+    const supabase = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    if (category !== "orders") {
+      const { data: prefs } = await supabase
+        .from("notification_preferences")
+        .select("messages,milestones,pack_activity,email_enabled")
+        .eq("profile_id", userId)
+        .maybeSingle();
+
+      if (prefs) {
+        const p = prefs as {
+          messages?: boolean;
+          milestones?: boolean;
+          pack_activity?: boolean;
+          email_enabled?: boolean;
+        };
+        if (p.email_enabled === false) return { sent: false };
+        if (category === "messages" && p.messages === false) return { sent: false };
+        if (category === "milestones" && p.milestones === false) return { sent: false };
+        if (category === "packActivity" && p.pack_activity === false) return { sent: false };
+      }
+    }
+
     const { data: { user }, error } = await supabase.auth.admin.getUserById(userId);
 
     if (error || !user?.email) return { sent: false };
 
+    const normalized: Omit<TransactionalEmailParams, "toEmail"> =
+      "headline" in emailParams
+        ? emailParams
+        : {
+            subject: emailParams.subject,
+            headline: emailParams.heading,
+            bodyLines: Array.isArray(emailParams.body) ? emailParams.body : [emailParams.body],
+            ctaText: emailParams.actionLabel,
+            ctaUrl: emailParams.actionPath
+              ? emailParams.actionPath.startsWith("/")
+                ? `${resolveCanonicalSiteOrigin()}${emailParams.actionPath}`
+                : emailParams.actionPath
+              : undefined,
+          };
+
     return await sendTransactionalNotification({
-      ...emailParams,
+      ...normalized,
       toEmail: user.email,
     });
   } catch {

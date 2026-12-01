@@ -1,0 +1,10 @@
+# Require explicit founder/lead review across security, database, payment, and CI boundaries.
+* @dailenservices247-cloud
+/supabase/ @dailenservices247-cloud
+/src/lib/admin/ @dailenservices247-cloud
+/src/lib/auth/ @dailenservices247-cloud
+/src/lib/payments/ @dailenservices247-cloud
+/src/lib/security/ @dailenservices247-cloud
+/.github/ @dailenservices247-cloud
+/next.config.ts @dailenservices247-cloud
+/src/proxy.ts @dailenservices247-cloud

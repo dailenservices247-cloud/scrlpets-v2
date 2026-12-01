@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { AppPage } from "@/components/app/AppPage";
 import { PageHeader } from "@/components/primitives/PageHeader";
+import { getSessionUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
 import { NOTIFICATIONS_COOKIE, parseNotificationsCookie } from "@/lib/settings/constants";
 import { NotificationsForm } from "@/components/settings/NotificationsForm";
 
@@ -10,8 +12,32 @@ export const metadata = {
 };
 
 export default async function NotificationsSettingsPage() {
-  const store = await cookies();
-  const prefs = parseNotificationsCookie(store.get(NOTIFICATIONS_COOKIE)?.value);
+  const [store, user] = await Promise.all([cookies(), getSessionUser()]);
+  let prefs = parseNotificationsCookie(store.get(NOTIFICATIONS_COOKIE)?.value);
+
+  if (user) {
+    const supabase = await createClient();
+    const { data: row } = await supabase
+      .from("notification_preferences")
+      .select("messages,milestones,pack_activity,sounds")
+      .eq("profile_id", user.id)
+      .maybeSingle();
+    if (row) {
+      const r = row as {
+        messages: boolean;
+        milestones: boolean;
+        pack_activity: boolean;
+        sounds: boolean;
+      };
+      prefs = {
+        ...prefs,
+        messages: r.messages,
+        milestones: r.milestones,
+        packActivity: r.pack_activity,
+        sounds: r.sounds,
+      };
+    }
+  }
 
   return (
     <AppPage>

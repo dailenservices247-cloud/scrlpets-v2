@@ -13,6 +13,7 @@ type SearchFiltersBarProps = {
   maxPrice: string;
   stateCode: string;
   city: string;
+  postalCode?: string;
   radiusMiles: string;
   lat: string;
   lng: string;
@@ -48,6 +49,7 @@ export function SearchFiltersBar({
   maxPrice,
   stateCode,
   city,
+  postalCode = "",
   radiusMiles,
   lat,
   lng,
@@ -179,6 +181,17 @@ export function SearchFiltersBar({
             maxLength={16}
             data-testid="search-filter-state"
             className="min-h-10 w-28 rounded-xl border border-input bg-transparent px-3 text-sm uppercase"
+          />
+          <input
+            type="text"
+            name="postalCode"
+            defaultValue={postalCode}
+            placeholder="ZIP code"
+            aria-label="Postal code"
+            inputMode="numeric"
+            maxLength={10}
+            data-testid="search-filter-postal"
+            className="min-h-10 w-28 rounded-xl border border-input bg-transparent px-3 text-sm"
           />
           <select
             name="radiusMiles"

@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { screenMessage } from "@/lib/moderation/shield";
+import { sendNotificationToUser } from "@/lib/support/email";
 import { isMessageReactionEmoji } from "./reaction-emoji";
 
 async function requireUser() {
@@ -119,6 +120,32 @@ export async function sendMessage(
     // write. Translate it rather than leaking a raw policy string to the UI.
     return { ok: false, error: error.code === "42501" ? "not_writable" : error.message };
   }
+
+  try {
+    const { data: conv } = await supabase
+      .from("conversations")
+      .select("user_a,user_b,status")
+      .eq("id", conversationId)
+      .maybeSingle();
+    if (conv && (conv as { status?: string }).status !== "declined") {
+      const c = conv as { user_a: string; user_b: string };
+      const recipientId = c.user_a === user.id ? c.user_b : c.user_a;
+      void sendNotificationToUser(
+        recipientId,
+        {
+          subject: "New direct message on Scrlpets",
+          heading: "New message waiting",
+          body: "You received a new direct message on Scrlpets.",
+          actionLabel: "Open Messages",
+          actionPath: `/messages/${conversationId}`,
+        },
+        "messages",
+      );
+    }
+  } catch {
+    // Non-blocking notification failure must not undo a committed DM.
+  }
+
   revalidatePath(`/messages/${conversationId}`);
   return {
     ok: true,

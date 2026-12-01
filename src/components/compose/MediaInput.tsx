@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { uploadMedia, type MediaKind } from "@/lib/media/upload";
 import { isVideoUrl } from "@/lib/media/media-kind";
 
-const IMAGE_TYPES = "image/jpeg,image/png,image/webp";
+const IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
 const ALL_TYPES = `${IMAGE_TYPES},video/mp4,video/webm,video/quicktime`;
 
 export function MediaInput({
@@ -79,7 +79,7 @@ export function MediaInput({
         <p className="text-destructive text-sm" role="alert">
           {/* Known codes get a sentence; anything else is a storage message we
               cannot translate, so it is shown as-is rather than swallowed. */}
-          {["type", "size", "process"].includes(err) ? t(`uploadError.${err}`) : err}
+          {["type", "size", "process", "heic_unsupported"].includes(err) ? t(`uploadError.${err}`) : err}
         </p>
       )}
       {warn === "compat" && (

@@ -20,8 +20,16 @@ export async function confirmHandover(applicationId: string): Promise<ReviewResu
   return { ok: true };
 }
 
+export type ReviewTargetInput =
+  | string
+  | {
+      applicationId?: string | null;
+      orderId?: string | null;
+      serviceBookingId?: string | null;
+    };
+
 export async function submitReview(
-  applicationId: string,
+  target: ReviewTargetInput,
   subjectId: string,
   input: {
     rating: number;
@@ -38,8 +46,17 @@ export async function submitReview(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "auth_required" };
 
+  const anchor =
+    typeof target === "string"
+      ? { application_id: target }
+      : target.orderId
+        ? { order_id: target.orderId }
+        : target.serviceBookingId
+          ? { service_booking_id: target.serviceBookingId }
+          : { application_id: target.applicationId ?? null };
+
   const { error } = await supabase.from("reviews").insert({
-    application_id: applicationId,
+    ...anchor,
     reviewer_id: user.id,
     subject_id: subjectId,
     rating: input.rating,
@@ -58,6 +75,10 @@ export async function submitReview(
     };
   }
   revalidatePath("/applications");
+  revalidatePath("/orders");
+  if (typeof target !== "string" && target.orderId) {
+    revalidatePath(`/orders/${target.orderId}`);
+  }
   // The profile route keys on username, not id — `/u/<uuid>` matched nothing.
   // ponytail: pattern-wide, rather than a username lookup per review.
   revalidatePath("/u/[username]", "page");

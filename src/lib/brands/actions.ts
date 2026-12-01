@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { geocodeUsLocation, normalizeUsStateCode, normalizeUsZip } from "@/lib/location/geocode";
 import { isBrandRole, isBrandType } from "./types";
 import { brandRedirectTarget } from "./redirect";
 
@@ -31,11 +32,31 @@ export async function createBrand(formData: FormData): Promise<CreateBrandResult
   if (!name) return { ok: false, error: "required" };
   if (!isBrandType(brandType)) return { ok: false, error: "type" };
 
+  const city = String(formData.get("city") ?? "").trim().slice(0, 80) || null;
+  const rawState = String(formData.get("stateCode") ?? "").trim().slice(0, 16) || null;
+  const stateCode = normalizeUsStateCode(rawState) ?? rawState;
+  const rawPostal = String(formData.get("postalCode") ?? "").trim().slice(0, 16) || null;
+  const postalCode = normalizeUsZip(rawPostal) ?? rawPostal;
+  const geo =
+    city || stateCode || postalCode
+      ? await geocodeUsLocation({ city, stateCode, postalCode })
+      : null;
+
   // Immutable slug at create — same pattern as creatures (name-slugified + 4-char suffix).
   const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}-${crypto.randomUUID().slice(0, 4)}`;
   const { data: brand, error: brandErr } = await supabase
     .from("brands")
-    .insert({ name, brand_type: brandType, owner_id: user.id, slug })
+    .insert({
+      name,
+      brand_type: brandType,
+      owner_id: user.id,
+      slug,
+      city: city ?? geo?.city ?? null,
+      state_code: geo?.stateCode ?? stateCode ?? null,
+      postal_code: postalCode ?? null,
+      latitude: geo?.latitude ?? null,
+      longitude: geo?.longitude ?? null,
+    })
     .select("id")
     .single();
   if (brandErr) return { ok: false, error: brandErr.message };

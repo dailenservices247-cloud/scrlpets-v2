@@ -110,6 +110,29 @@ export async function saveNotificationSettings(formData: FormData): Promise<{ ok
     sounds,
   };
 
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      await supabase.from("notification_preferences").upsert(
+        {
+          profile_id: user.id,
+          messages,
+          orders: true,
+          milestones,
+          pack_activity: packActivity,
+          sounds,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "profile_id" },
+      );
+    }
+  } catch {
+    // Keep cookie dual-write intact even if DB call fails transiently.
+  }
+
   const store = await cookies();
   store.set(NOTIFICATIONS_COOKIE, JSON.stringify(notifs), {
     path: "/",

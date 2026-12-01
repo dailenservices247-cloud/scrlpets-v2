@@ -145,9 +145,17 @@ export function hasLocationOrHealthFilters(filters: SearchFilters): boolean {
   );
 }
 
-// Escape LIKE wildcards so a literal % or _ can't widen the match.
+// Escape PostgREST .or() logic delimiters and LIKE wildcards so query tokens stay literals.
+export function escapePostgrestOrValue(raw: string): string {
+  return raw
+    .replace(/[,()"']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function likePattern(raw: string): string {
-  return `%${raw.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+  const safe = escapePostgrestOrValue(raw);
+  return `%${safe.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
 }
 
 type LocationRpcRow = {
@@ -304,21 +312,35 @@ export async function search(
   }
 
   const animalsPromise = pattern
-    ? supabase.from("creatures").select("slug, name, avatar_url").ilike("name", pattern).limit(10)
+    ? supabase
+        .from("creatures")
+        .select("owner_id, slug, name, avatar_url")
+        .eq("page_visible", true)
+        .is("archived_at", null)
+        .ilike("name", pattern)
+        .limit(10)
     : null;
   const postsPromise = pattern
     ? supabase
         .from("posts")
-        .select("id, body, content_type, media_url")
+        .select("author_id, id, body, content_type, media_url")
         .is("deleted_at", null)
         .ilike("body", pattern)
         .limit(10)
     : null;
 
   if (!useLocationRpc) {
+    const blockedIdsPromise: Promise<Set<string>> =
+      typeof supabase.rpc === "function"
+        ? Promise.resolve(supabase.rpc("blocked_profile_ids")).then((res) => {
+            const rows = Array.isArray(res?.data) ? (res.data as Array<{ profile_id?: string }>) : [];
+            return new Set(rows.map((r) => r.profile_id).filter(Boolean) as string[]);
+          })
+        : Promise.resolve(new Set<string>());
+
     const selectCols = filters.species
-      ? "id, title, price_cents, creatures!inner(species)"
-      : "id, title, price_cents";
+      ? "seller_id, id, title, price_cents, creatures!inner(species)"
+      : "seller_id, id, title, price_cents";
     let listingsQuery = supabase
       .from("listings")
       .select(selectCols)
@@ -338,14 +360,15 @@ export async function search(
     const servicesPromise = pattern
       ? supabase
           .from("services")
-          .select("id, name, category, price_cents, media_url")
+          .select("owner_id, id, name, category, price_cents, media_url")
           .eq("active", true)
           .or(`name.ilike.${pattern},description.ilike.${pattern}`)
           .limit(10)
       : null;
 
-    const [listingsRes, peopleRes, brandsRes, animalsRes, postsRes, servicesRes] =
+    const [blockedIds, listingsRes, peopleRes, brandsRes, animalsRes, postsRes, servicesRes] =
       await Promise.all([
+        blockedIdsPromise,
         listingsQuery.limit(10),
         peoplePromise,
         brandsPromise,
@@ -355,39 +378,51 @@ export async function search(
       ]);
 
     return {
-      people: ((peopleRes?.data ?? []) as unknown as PersonRow[]).map((r) => ({
-        username: r.username,
-        displayName: r.display_name,
-        avatarUrl: r.avatar_url,
-      })),
-      brands: ((brandsRes?.data ?? []) as unknown as BrandRow[]).map((r) => ({
-        slug: r.slug,
-        name: r.name,
-        avatarUrl: r.avatar_url,
-      })),
-      animals: ((animalsRes?.data ?? []) as unknown as NamedRow[]).map((r) => ({
-        slug: r.slug,
-        name: r.name,
-        avatarUrl: r.avatar_url,
-      })),
-      listings: ((listingsRes.data ?? []) as unknown as ListingRow[]).map((r) => ({
-        id: r.id,
-        title: r.title,
-        priceCents: r.price_cents,
-      })),
-      posts: ((postsRes?.data ?? []) as unknown as PostRow[]).map((r) => ({
-        id: r.id,
-        body: r.body,
-        contentType: r.content_type,
-        mediaUrl: r.media_url,
-      })),
-      services: ((servicesRes?.data ?? []) as unknown as ServiceRow[]).map((r) => ({
-        id: r.id,
-        name: r.name,
-        category: r.category,
-        priceCents: r.price_cents,
-        mediaUrl: r.media_url,
-      })),
+      people: ((peopleRes?.data ?? []) as unknown as (PersonRow & { id?: string })[])
+        .filter((r) => !r.id || !blockedIds.has(r.id))
+        .map((r) => ({
+          username: r.username,
+          displayName: r.display_name,
+          avatarUrl: r.avatar_url,
+        })),
+      brands: ((brandsRes?.data ?? []) as unknown as (BrandRow & { owner_id?: string })[])
+        .filter((r) => !r.owner_id || !blockedIds.has(r.owner_id))
+        .map((r) => ({
+          slug: r.slug,
+          name: r.name,
+          avatarUrl: r.avatar_url,
+        })),
+      animals: ((animalsRes?.data ?? []) as unknown as (NamedRow & { owner_id?: string })[])
+        .filter((r) => !r.owner_id || !blockedIds.has(r.owner_id))
+        .map((r) => ({
+          slug: r.slug,
+          name: r.name,
+          avatarUrl: r.avatar_url,
+        })),
+      listings: ((listingsRes.data ?? []) as unknown as (ListingRow & { seller_id?: string })[])
+        .filter((r) => !r.seller_id || !blockedIds.has(r.seller_id))
+        .map((r) => ({
+          id: r.id,
+          title: r.title,
+          priceCents: r.price_cents,
+        })),
+      posts: ((postsRes?.data ?? []) as unknown as (PostRow & { author_id?: string })[])
+        .filter((r) => !r.author_id || !blockedIds.has(r.author_id))
+        .map((r) => ({
+          id: r.id,
+          body: r.body,
+          contentType: r.content_type,
+          mediaUrl: r.media_url,
+        })),
+      services: ((servicesRes?.data ?? []) as unknown as (ServiceRow & { owner_id?: string })[])
+        .filter((r) => !r.owner_id || !blockedIds.has(r.owner_id))
+        .map((r) => ({
+          id: r.id,
+          name: r.name,
+          category: r.category,
+          priceCents: r.price_cents,
+          mediaUrl: r.media_url,
+        })),
     };
   }
 

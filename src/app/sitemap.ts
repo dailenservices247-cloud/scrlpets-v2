@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { createClient } from "@/lib/supabase/server";
 
-const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://scrlpets-v2.vercel.app").replace(/\/$/, "");
+const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://scrlpets.com").replace(/\/$/, "");
 
 function contentPath(item: { id: string; kind: string; subtype: string | null }) {
   if (item.kind === "listing") return `/listing/${item.id}`;
@@ -10,24 +10,26 @@ function contentPath(item: { id: string; kind: string; subtype: string | null })
   return `/post/${item.id}`;
 }
 
-/** Public discovery surfaces only. Private/account routes stay out of search. */
+/** Public discovery surfaces only. Profile (/u/) and private/account routes stay out of sitemap. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createClient();
-  // Profile URLs stay out of the sitemap until username editing ships:
-  // auto-generated usernames derive from the email localpart, and the privacy
-  // notice promises email addresses are not public.
   const [{ data: creatures }, { data: brands }, { data: content }, { data: litters }] =
     await Promise.all([
-      supabase.from("creatures").select("slug").limit(1000),
+      supabase
+        .from("creatures")
+        .select("slug")
+        .eq("page_visible", true)
+        .is("archived_at", null)
+        .limit(1000),
       supabase
         .from("brands")
         .select("slug")
+        .is("archived_at", null)
         .not("slug", "like", "e2e-%")
         .limit(1000),
       supabase
         .from("unified_feed")
         .select("id,kind,subtype")
-        // NULL-safe: plain `not like` would drop caption-less media posts.
         .or("title.is.null,title.not.like.E2E *")
         .limit(1000),
       supabase
@@ -40,6 +42,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: BASE_URL, changeFrequency: "hourly", priority: 1 },
     { url: `${BASE_URL}/market`, changeFrequency: "daily", priority: 0.8 },
+    { url: `${BASE_URL}/watch`, changeFrequency: "daily", priority: 0.8 },
+    { url: `${BASE_URL}/groups`, changeFrequency: "daily", priority: 0.7 },
+    { url: `${BASE_URL}/guides`, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${BASE_URL}/services`, changeFrequency: "daily", priority: 0.7 },
+    { url: `${BASE_URL}/litters`, changeFrequency: "daily", priority: 0.7 },
+    { url: `${BASE_URL}/faq`, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${BASE_URL}/guidelines`, changeFrequency: "monthly", priority: 0.3 },
+    { url: `${BASE_URL}/support`, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${BASE_URL}/install`, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${BASE_URL}/dispute-policy`, changeFrequency: "monthly", priority: 0.3 },
+    { url: `${BASE_URL}/security`, changeFrequency: "monthly", priority: 0.4 },
     { url: `${BASE_URL}/privacy`, changeFrequency: "monthly", priority: 0.2 },
     { url: `${BASE_URL}/terms`, changeFrequency: "monthly", priority: 0.2 },
     ...(creatures ?? []).map((c) => ({
@@ -52,9 +65,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily" as const,
       priority: 0.7,
     })),
-    // Promos are excluded: `promos` has no insert policy for any role and the
-    // composer's Promotion mode is live:false, so nobody can create one. A dead
-    // content type has no business being advertised to a crawler.
     ...(content ?? [])
       .filter((item) => item.kind !== "promo")
       .map((item) => ({

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { geocodeUsLocation, normalizeUsStateCode, normalizeUsZip } from "@/lib/location/geocode";
 
 export type BrandKitActionResult = { ok: true } | { ok: false; error: string };
 
@@ -39,6 +40,21 @@ export async function updateBrandKit(
     .map((v) => String(v).trim())
     .filter(Boolean);
 
+  const rawCity = str(formData, "city");
+  const rawState = str(formData, "stateCode");
+  const rawPostal = str(formData, "postalCode");
+  const stateCode = normalizeUsStateCode(rawState) ?? rawState;
+  const postalCode = normalizeUsZip(rawPostal) ?? rawPostal;
+  const locPatch: Record<string, unknown> = {};
+  if (formData.has("city") || formData.has("stateCode") || formData.has("postalCode")) {
+    const geo = await geocodeUsLocation({ city: rawCity, stateCode, postalCode });
+    locPatch.city = rawCity ?? geo?.city ?? null;
+    locPatch.state_code = geo?.stateCode ?? stateCode ?? null;
+    locPatch.postal_code = postalCode ?? null;
+    locPatch.latitude = geo?.latitude ?? null;
+    locPatch.longitude = geo?.longitude ?? null;
+  }
+
   const { error } = await supabase
     .from("brands")
     .update({
@@ -47,6 +63,7 @@ export async function updateBrandKit(
       philosophy: str(formData, "philosophy"),
       years_experience: yearsExperience,
       specialties,
+      ...locPatch,
     })
     .eq("id", brandId);
   if (error) return { ok: false, error: error.message };

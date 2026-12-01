@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { validatePost, validateListing, parsePriceCents, parseSaleTerms, parseGuarantee } from "./validation";
 import { verifySpeciesListingCompliance } from "@/lib/species/statutory-tiers";
 import { dispatchSyndication } from "@/lib/syndication/dispatcher";
+import { geocodeUsLocation, normalizeUsStateCode, normalizeUsZip } from "@/lib/location/geocode";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -182,6 +183,15 @@ export async function createListing(
   const stockQuantity = rawStock && !isNaN(parseInt(rawStock, 10)) && parseInt(rawStock, 10) >= 0 ? parseInt(rawStock, 10) : null;
   const rawShipping = (formData.get("shippingFee") as string)?.trim();
   const shippingFeeCents = rawShipping ? (parsePriceCents(rawShipping) ?? 0) : 0;
+  const rawCity = (formData.get("city") as string)?.trim().slice(0, 80) || null;
+  const rawState = (formData.get("stateCode") as string)?.trim().slice(0, 16) || null;
+  const stateCode = normalizeUsStateCode(rawState) ?? rawState;
+  const rawPostal = (formData.get("postalCode") as string)?.trim().slice(0, 16) || null;
+  const postalCode = normalizeUsZip(rawPostal) ?? rawPostal;
+  const geo =
+    rawCity || stateCode || postalCode
+      ? await geocodeUsLocation({ city: rawCity, stateCode, postalCode })
+      : null;
 
   const { data, error } = await supabase
     .from("listings")
@@ -203,6 +213,11 @@ export async function createListing(
       sale_mode: saleMode,
       stock_quantity: stockQuantity,
       shipping_fee_cents: shippingFeeCents,
+      city: rawCity ?? geo?.city ?? null,
+      state_code: geo?.stateCode ?? stateCode ?? null,
+      postal_code: postalCode ?? null,
+      latitude: geo?.latitude ?? null,
+      longitude: geo?.longitude ?? null,
       ...attribution,
     })
     .select("id")

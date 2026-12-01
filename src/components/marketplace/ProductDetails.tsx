@@ -103,11 +103,11 @@ export async function ProductDetails({ listing }: { listing: ListingMarketplaceD
       )}
 
       {safeExternalUrl && (
-        <div className="mt-3 border-t border-border/40 pt-3">
+        <div className="mt-3 space-y-2 border-t border-border/40 pt-3">
           <a
             href={safeExternalUrl}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="noopener noreferrer sponsored"
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/12 px-3.5 text-xs font-semibold text-brand-link transition hover:bg-primary/20"
             data-testid="product-external-link"
           >
@@ -116,6 +116,11 @@ export async function ProductDetails({ listing }: { listing: ListingMarketplaceD
               {listing.merchantName ? `View on ${listing.merchantName}` : "View Official Storefront"}
             </span>
           </a>
+          <p className="text-micro text-muted-foreground" data-testid="product-ftc-disclosure">
+            Partner storefront link: Scrlpets or the seller may earn a referral commission when you
+            purchase externally. External purchases are not covered by Scrlpets Held Payment
+            protection.
+          </p>
         </div>
       )}
     </section>

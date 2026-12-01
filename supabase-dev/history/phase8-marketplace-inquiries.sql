@@ -1,6 +1,6 @@
 -- Phase 8: marketplace listing inquiry + evidence spine.
 -- Provider-free: no payments, KYC, provenance, or verification claims.
--- Dev project only: irpayabloogarxwtjmrf.
+-- Dev project only: <dev-project-ref>.
 -- Rollback: supabase-dev/phase8-marketplace-inquiries-rollback.sql
 
 create table public.listing_inquiries (

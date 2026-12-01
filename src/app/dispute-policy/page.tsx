@@ -52,6 +52,10 @@ export default function DisputePolicyPage() {
           ·{" "}
           <Link href="/privacy" className="text-brand-link underline">
             Privacy Notice
+          </Link>{" "}
+          ·{" "}
+          <Link href="/security" className="text-brand-link underline">
+            Security Center
           </Link>
         </p>
       </div>

@@ -35,7 +35,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://scrlpets-v2.vercel.app",
+    process.env.NEXT_PUBLIC_SITE_URL || "https://scrlpets.com",
   ),
   title: { default: "Scrlpets", template: "%s · Scrlpets" },
   description: "The trusted home for animals.",

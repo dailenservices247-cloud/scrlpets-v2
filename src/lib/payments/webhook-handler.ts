@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { sendNotificationToUser } from "@/lib/support/email";
 import { createTransfer, isStripeConfigured } from "./stripe";
 
 /**
@@ -190,6 +191,36 @@ export async function handleStripeWebhook(
     // record_order_payment is idempotent on the intent id, so a redelivery
     // returns the existing row rather than double-booking.
     if (error) return { status: 500, body: { error: "payment_write_failed" } };
+    if (typeof supabase.from === "function") {
+      try {
+        const { data: ord } = await supabase
+          .from("orders")
+          .select("buyer_id,seller_id,title_snapshot")
+          .eq("id", orderId)
+          .maybeSingle();
+        if (ord) {
+          const o = ord as { buyer_id: string; seller_id: string; title_snapshot?: string };
+          void Promise.all([
+            sendNotificationToUser(o.buyer_id, {
+              subject: "Payment Held Safely — Scrlpets",
+              heading: "Payment Confirmed",
+              body: `Your payment for "${o.title_snapshot ?? "your order"}" is held under Scrlpets Buyer Protection.`,
+              actionLabel: "View Order",
+              actionPath: `/orders/${orderId}`,
+            }, "orders"),
+            sendNotificationToUser(o.seller_id, {
+              subject: "New Paid Order Ready to Fulfill",
+              heading: "Held Payment Captured",
+              body: `Buyer funds for "${o.title_snapshot ?? "your order"}" are held and ready for fulfilment.`,
+              actionLabel: "View Order",
+              actionPath: `/orders/${orderId}`,
+            }, "orders"),
+          ]);
+        }
+      } catch {
+        // non-fatal
+      }
+    }
     return { status: 200, body: { received: true } };
   }
 
@@ -212,6 +243,36 @@ export async function handleStripeWebhook(
       dispute_reason: object.reason ?? null,
     });
     if (error) return { status: 500, body: { error: "dispute_freeze_failed" } };
+    if (orderId && typeof supabase.from === "function") {
+      try {
+        const { data: ord } = await supabase
+          .from("orders")
+          .select("buyer_id,seller_id,title_snapshot")
+          .eq("id", orderId)
+          .maybeSingle();
+        if (ord) {
+          const o = ord as { buyer_id: string; seller_id: string; title_snapshot?: string };
+          void Promise.all([
+            sendNotificationToUser(o.buyer_id, {
+              subject: "Order Hold Updated — Chargeback Opened",
+              heading: "Payment Dispute Opened",
+              body: `A payment dispute was opened on "${o.title_snapshot ?? "your order"}". Funds remain frozen during review.`,
+              actionLabel: "View Order",
+              actionPath: `/orders/${orderId}`,
+            }, "orders"),
+            sendNotificationToUser(o.seller_id, {
+              subject: "Action Required — Payment Dispute Opened",
+              heading: "Payment Dispute Opened",
+              body: `A payment dispute was opened on "${o.title_snapshot ?? "your order"}". Payout is frozen during review.`,
+              actionLabel: "View Order",
+              actionPath: `/orders/${orderId}`,
+            }, "orders"),
+          ]);
+        }
+      } catch {
+        // non-fatal
+      }
+    }
     return { status: 200, body: { received: true } };
   }
 
@@ -233,6 +294,37 @@ export async function handleStripeWebhook(
       outcome: object.status === "won" ? "won" : "lost",
     });
     if (error) return { status: 500, body: { error: "dispute_resolution_failed" } };
+    if (orderId && typeof supabase.from === "function") {
+      try {
+        const { data: ord } = await supabase
+          .from("orders")
+          .select("buyer_id,seller_id,title_snapshot")
+          .eq("id", orderId)
+          .maybeSingle();
+        if (ord) {
+          const o = ord as { buyer_id: string; seller_id: string; title_snapshot?: string };
+          const outcomeText = object.status === "won" ? "won" : "closed";
+          void Promise.all([
+            sendNotificationToUser(o.buyer_id, {
+              subject: `Dispute ${outcomeText} — Scrlpets`,
+              heading: "Payment Dispute Closed",
+              body: `The payment dispute on "${o.title_snapshot ?? "your order"}" has been ${outcomeText}.`,
+              actionLabel: "View Order",
+              actionPath: `/orders/${orderId}`,
+            }, "orders"),
+            sendNotificationToUser(o.seller_id, {
+              subject: `Dispute ${outcomeText} — Scrlpets`,
+              heading: "Payment Dispute Closed",
+              body: `The payment dispute on "${o.title_snapshot ?? "your order"}" has been ${outcomeText}.`,
+              actionLabel: "View Order",
+              actionPath: `/orders/${orderId}`,
+            }, "orders"),
+          ]);
+        }
+      } catch {
+        // non-fatal
+      }
+    }
     return { status: 200, body: { received: true } };
   }
 
@@ -253,6 +345,36 @@ export async function handleStripeWebhook(
       refunded_cents: object.amount_refunded ?? 0,
     });
     if (error) return { status: 500, body: { error: "external_refund_write_failed" } };
+    if (orderId && typeof supabase.from === "function") {
+      try {
+        const { data: ord } = await supabase
+          .from("orders")
+          .select("buyer_id,seller_id,title_snapshot")
+          .eq("id", orderId)
+          .maybeSingle();
+        if (ord) {
+          const o = ord as { buyer_id: string; seller_id: string; title_snapshot?: string };
+          void Promise.all([
+            sendNotificationToUser(o.buyer_id, {
+              subject: "Refund Recorded — Scrlpets",
+              heading: "Order Refund Recorded",
+              body: `A refund for "${o.title_snapshot ?? "your order"}" has been recorded.`,
+              actionLabel: "View Order",
+              actionPath: `/orders/${orderId}`,
+            }, "orders"),
+            sendNotificationToUser(o.seller_id, {
+              subject: "Refund Recorded — Scrlpets",
+              heading: "Order Refund Recorded",
+              body: `A refund for "${o.title_snapshot ?? "your order"}" has been recorded.`,
+              actionLabel: "View Order",
+              actionPath: `/orders/${orderId}`,
+            }, "orders"),
+          ]);
+        }
+      } catch {
+        // non-fatal
+      }
+    }
     return { status: 200, body: { received: true } };
   }
 

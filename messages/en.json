@@ -160,7 +160,8 @@
     "uploadError": {
       "type": "That file type isn't supported. Use a JPEG, PNG or WEBP photo, or an MP4, WEBM or MOV video.",
       "size": "That file is too large. Photos can be up to 5MB and videos up to 50MB.",
-      "process": "We couldn't prepare that photo for upload. Try a different one."
+      "process": "We couldn't prepare that photo for upload. Try a different one.",
+      "heic_unsupported": "We couldn't convert that HEIC photo on this browser. Try a JPEG, PNG, or WEBP photo."
     },
     "errorSellerUnverified": "Listing an animal needs a verified seller account. Identity checks are not switched on yet, so this is not something you can complete right now — nothing is wrong with what you entered.",
     "groupPublicNotice": "Group posts are public. Everyone sees them in the main feed too, labelled with the group.",
@@ -483,7 +484,11 @@
       "inquiry": "asked about your listing",
       "pack_invite": "wants to join your pack",
       "pack_accepted": "joined your pack",
-      "saved_search_match": "posted a listing matching your saved search"
+      "saved_search_match": "posted a listing matching your saved search",
+      "message": "sent you a direct message",
+      "order_update": "updated your Held Payment order",
+      "service_booking": "updated a service booking request",
+      "application_update": "updated your buyer application"
     },
     "andOthers": "and {count, plural, one {# other} other {# others}}",
     "clearAll": "Clear all",
@@ -2201,7 +2206,9 @@
     "legal": {
       "title": "Legal",
       "terms": "Terms",
-      "privacy": "Privacy Notice"
+      "privacy": "Privacy Notice",
+      "disputePolicy": "Dispute Policy",
+      "security": "Security Center"
     },
     "help": {
       "title": "Help",

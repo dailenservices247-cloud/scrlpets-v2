@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { deduplicateShopProducts } from "@/lib/shop/dedup";
 import { Store } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { AppPage } from "@/components/app/AppPage";
@@ -222,14 +223,7 @@ async function SuppliesTab({
     isPaymentsEnabled(),
   ]);
 
-  // Deduplicate catalog SKUs (group identical SKUs or normalized title + seller source)
-  const seenSkus = new Set<string>();
-  const deduplicatedProducts = products.filter((p) => {
-    const key = p.externalSku ? `sku:${p.externalSku}` : `title:${p.title.trim().toLowerCase()}`;
-    if (seenSkus.has(key)) return false;
-    seenSkus.add(key);
-    return true;
-  });
+  const deduplicatedProducts = deduplicateShopProducts(products);
 
   const sourceTabs = [
     { key: "all", label: "All Supplies" },

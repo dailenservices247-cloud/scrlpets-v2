@@ -1,5 +1,5 @@
 -- Phase 5 (slice): managed brands + content attribution
--- Additive only — applied by hand via Supabase MCP to dev project irpayabloogarxwtjmrf.
+-- Additive only — applied by hand via Supabase MCP to dev project <dev-project-ref>.
 -- Owner-only this slice (NO RBAC). brand_memberships is shaped for future multi-member
 -- but only the owner row exists and is enforced now.
 -- Rollback: supabase-dev/phase5-brands-attribution-rollback.sql

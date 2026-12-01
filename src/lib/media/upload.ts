@@ -184,6 +184,19 @@ async function canvasToBlob(
  * original bytes — a silent fallback would put the metadata back exactly when
  * something unusual is going on.
  */
+const HEIF_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "mif1", "msf1", "heif"]);
+
+/** Checks ISO BMFF `ftyp` magic bytes so corrupt or zeroed .heic files fail fast. */
+export function hasHeifMagicBytes(bytes: Uint8Array): boolean {
+  if (bytes.length < 12) return false;
+  // bytes 4..7 must equal "ftyp"
+  if (bytes[4] !== 0x66 || bytes[5] !== 0x74 || bytes[6] !== 0x79 || bytes[7] !== 0x70) {
+    return false;
+  }
+  const majorBrand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]).toLowerCase();
+  return HEIF_BRANDS.has(majorBrand);
+}
+
 export async function stripAndCompressImage(
   file: File,
   maxDimension = MAX_IMAGE_DIMENSION,
@@ -201,6 +214,27 @@ export async function stripAndCompressImage(
   let decoded: DecodedRaster | null = null;
   try {
     decoded = await decodeImageSource(file);
+    if (!decoded && heic) {
+      const header = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+      if (!hasHeifMagicBytes(header)) {
+        return { error: "heic_unsupported" };
+      }
+      const heic2any = (await import("heic2any")).default;
+      const converted = await heic2any({
+        blob: file,
+        toType: "image/jpeg",
+        quality: 0.9,
+      });
+      const jpegBlob = Array.isArray(converted) ? converted[0] : converted;
+      if (jpegBlob) {
+        const jpegFile = new File(
+          [jpegBlob],
+          `${file.name.replace(/\.(heic|heif)$/i, "") || "photo"}.jpg`,
+          { type: "image/jpeg" },
+        );
+        decoded = await decodeImageSource(jpegFile);
+      }
+    }
     if (!decoded) {
       return { error: heic ? "heic_unsupported" : "process" };
     }

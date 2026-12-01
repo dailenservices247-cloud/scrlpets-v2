@@ -60,8 +60,8 @@ begin
   -- 2. Partial unique index on listings(brand_id, external_sku)
   -- =========================================================================
   perform set_config('role', 'postgres', true);
-  insert into public.brands (owner_id, name, slug) values (seller, 'Probe Brand A', 'probe-r3-brand-a-' || substr(gen_random_uuid()::text, 1, 6)) returning id into brand_a;
-  insert into public.brands (owner_id, name, slug) values (buyer, 'Probe Brand B', 'probe-r3-brand-b-' || substr(gen_random_uuid()::text, 1, 6)) returning id into brand_b;
+  insert into public.brands (owner_id, name, slug, brand_type) values (seller, 'Probe Brand A', 'probe-r3-brand-a-' || substr(gen_random_uuid()::text, 1, 6), 'kennel') returning id into brand_a;
+  insert into public.brands (owner_id, name, slug, brand_type) values (buyer, 'Probe Brand B', 'probe-r3-brand-b-' || substr(gen_random_uuid()::text, 1, 6), 'kennel') returning id into brand_b;
 
   insert into public.listings (seller_id, brand_id, posting_as_type, title, price_cents, external_sku, availability)
   values (seller, brand_a, 'brand', 'SKU Item A1', 2500, 'PROBE-SKU-1', 'available');
@@ -109,7 +109,7 @@ begin
   update public.notification_preferences set messages = true where profile_id = buyer;
   delete from public.notifications where recipient_id = buyer;
 
-  insert into public.conversations (user_a, user_b, status, requested_by)
+  insert into public.conversations (user_a, user_b, status, initiated_by)
   values (least(seller, buyer), greatest(seller, buyer), 'active', seller)
   on conflict (user_a, user_b) do update set status = 'active'
   returning id into v_conv;
@@ -170,11 +170,11 @@ begin
     raise exception 'PROBE FAILED: points_on_review() did not award both sides with order ref_id (got %)', v_cnt;
   end if;
 
-  insert into public.services (owner_id, kind, title, city, area, rate_cents, active)
+  insert into public.services (owner_id, category, name, city, area, price_cents, active)
   values (seller, 'grooming', 'PROBE Review Service', 'Austin', 'TX', 6000, true)
   returning id into v_svc;
-  insert into public.service_bookings (service_id, buyer_id, provider_id, quoted_price_cents, status)
-  values (v_svc, buyer, seller, 6000, 'completed')
+  insert into public.service_bookings (service_id, buyer_id, provider_id, quoted_price_cents, scheduled_date, status)
+  values (v_svc, buyer, seller, 6000, current_date + 7, 'completed')
   returning id into v_bk;
 
   perform set_config('request.jwt.claims', json_build_object('sub', buyer, 'role', 'authenticated')::text, true);
@@ -187,13 +187,13 @@ begin
   -- 5. Per-litter waitlist uniqueness on buyer_applications
   -- =========================================================================
   perform set_config('role', 'postgres', true);
-  insert into public.creatures (owner_id, name, slug, species, sex)
-  values (seller, 'Probe Dam R3', 'probe-dam-r3-' || substr(gen_random_uuid()::text, 1, 6), 'Dog', 'female')
+  insert into public.creatures (owner_id, name, slug, species, in_roster)
+  values (seller, 'Probe Dam R3', 'probe-dam-r3-' || substr(gen_random_uuid()::text, 1, 6), 'dog', true)
   returning id into v_dam;
   insert into public.litters (owner_id, dam_id, name, species)
-  values (seller, v_dam, 'Probe Litter 1', 'Dog') returning id into v_lit1;
+  values (seller, v_dam, 'Probe Litter 1', 'dog') returning id into v_lit1;
   insert into public.litters (owner_id, dam_id, name, species)
-  values (seller, v_dam, 'Probe Litter 2', 'Dog') returning id into v_lit2;
+  values (seller, v_dam, 'Probe Litter 2', 'dog') returning id into v_lit2;
 
   perform set_config('request.jwt.claims', json_build_object('sub', buyer, 'role', 'authenticated')::text, true);
   perform set_config('role', 'authenticated', true);

@@ -6,6 +6,7 @@ import { parsePriceCents } from "@/lib/compose/validation";
 import { sendMessage, startConversation } from "@/lib/messaging/actions";
 import { formatPrice } from "@/lib/shop/format";
 import { sendNotificationToUser } from "@/lib/support/email";
+import { geocodeUsLocation, normalizeUsStateCode, normalizeUsZip } from "@/lib/location/geocode";
 import { SERVICE_CATEGORIES } from "./categories";
 
 export type ServiceActionResult = { ok: true } | { ok: false; error: string };
@@ -16,6 +17,11 @@ type ServiceFields = {
   category: string | null;
   price_cents: number | null;
   area: string | null;
+  city: string | null;
+  state_code: string | null;
+  postal_code: string | null;
+  latitude: number | null;
+  longitude: number | null;
   contact_note: string | null;
   media_url: string | null;
   booking_enabled: boolean;
@@ -30,7 +36,7 @@ type ServiceFields = {
  * a quote" is normal in this trade — empty means null, anything typed must be
  * a real positive amount (parsePriceCents refuses 0 and junk).
  */
-function parseServiceFields(formData: FormData): ServiceFields | { error: string } {
+async function parseServiceFields(formData: FormData): Promise<ServiceFields | { error: string }> {
   const name = String(formData.get("name") ?? "").trim();
   if (!name || name.length > 80) return { error: "name" };
   const rawCategory = String(formData.get("category") ?? "");
@@ -69,12 +75,27 @@ function parseServiceFields(formData: FormData): ServiceFields | { error: string
     }
   }
 
+  const rawCity = bounded("city", 80);
+  const rawState = bounded("stateCode", 16);
+  const stateCode = normalizeUsStateCode(rawState) ?? rawState;
+  const rawPostal = bounded("postalCode", 16);
+  const postalCode = normalizeUsZip(rawPostal) ?? rawPostal;
+  const geo =
+    rawCity || stateCode || postalCode
+      ? await geocodeUsLocation({ city: rawCity, stateCode, postalCode })
+      : null;
+
   return {
     name,
     description: bounded("description", 1000),
     category,
     price_cents: priceCents,
     area: bounded("area", 120),
+    city: rawCity ?? geo?.city ?? null,
+    state_code: geo?.stateCode ?? stateCode ?? null,
+    postal_code: postalCode ?? null,
+    latitude: geo?.latitude ?? null,
+    longitude: geo?.longitude ?? null,
     contact_note: bounded("contactNote", 300),
     media_url: bounded("mediaUrl", 500),
     booking_enabled: bookingEnabled,
@@ -107,7 +128,7 @@ export async function createProviderService(
 ): Promise<ServiceActionResult> {
   const ctx = await requireUser();
   if (!ctx) return { ok: false, error: "auth_required" };
-  const fields = parseServiceFields(formData);
+  const fields = await parseServiceFields(formData);
   if ("error" in fields) return { ok: false, error: fields.error };
   const brandId = (formData.get("brandId") as string) || null;
 
@@ -129,7 +150,7 @@ export async function updateProviderService(
 ): Promise<ServiceActionResult> {
   const ctx = await requireUser();
   if (!ctx) return { ok: false, error: "auth_required" };
-  const fields = parseServiceFields(formData);
+  const fields = await parseServiceFields(formData);
   if ("error" in fields) return { ok: false, error: fields.error };
 
   const { count, error } = await ctx.supabase

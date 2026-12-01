@@ -49,7 +49,7 @@ test("an owner can put a photo on their animal and take it back down", async ({ 
   // silently fails to display in all eight read sites.
   await expect(page.getByTestId("media-input")).toHaveAttribute(
     "accept",
-    "image/jpeg,image/png,image/webp",
+    "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif",
   );
 
   // ---------------------------------------------- 3. with a photo, Remove appears

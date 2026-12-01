@@ -4,7 +4,7 @@ import { createAnonClient } from "@/lib/supabase/anon";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const DEFAULT_IMAGE = "https://scrlpets-v2.vercel.app/brand/scrlpets-icon-512.png";
+const DEFAULT_IMAGE = "https://scrlpets.com/brand/scrlpets-icon-512.png";
 
 function brandTypeLabel(type: string | null) {
   if (!type) return "Verified Brand";

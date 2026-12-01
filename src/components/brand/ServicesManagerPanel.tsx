@@ -25,6 +25,9 @@ type ServiceFormValues = {
   category: string;
   price: string;
   area: string;
+  city: string;
+  stateCode: string;
+  postalCode: string;
   description: string;
   contactNote: string;
   mediaUrl: string;
@@ -41,6 +44,9 @@ const EMPTY_FORM: ServiceFormValues = {
   category: "",
   price: "",
   area: "",
+  city: "",
+  stateCode: "",
+  postalCode: "",
   description: "",
   contactNote: "",
   mediaUrl: "",
@@ -58,6 +64,9 @@ function toForm(service: MyService): ServiceFormValues {
     category: service.category ?? "",
     price: service.priceCents !== null ? (service.priceCents / 100).toFixed(2) : "",
     area: service.area ?? "",
+    city: service.city ?? "",
+    stateCode: service.stateCode ?? "",
+    postalCode: service.postalCode ?? "",
     description: service.description ?? "",
     contactNote: service.contactNote ?? "",
     mediaUrl: service.mediaUrl ?? "",
@@ -142,6 +151,39 @@ function ServiceForm({
           className={field}
         />
       </label>
+      <div className="grid grid-cols-3 gap-2">
+        <label className="flex flex-col gap-1 text-xs font-medium">
+          City
+          <input
+            value={values.city}
+            maxLength={80}
+            placeholder="Columbus"
+            onChange={(e) => set("city")(e.target.value)}
+            className={field}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-xs font-medium">
+          State
+          <input
+            value={values.stateCode}
+            maxLength={16}
+            placeholder="OH"
+            onChange={(e) => set("stateCode")(e.target.value)}
+            className={field}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-xs font-medium">
+          ZIP / Postal
+          <input
+            value={values.postalCode}
+            maxLength={16}
+            inputMode="numeric"
+            placeholder="43215"
+            onChange={(e) => set("postalCode")(e.target.value)}
+            className={field}
+          />
+        </label>
+      </div>
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t("manage.description")}
         <textarea
@@ -265,6 +307,9 @@ function serviceFormData(values: ServiceFormValues): FormData {
   fd.set("category", values.category);
   fd.set("price", values.price);
   fd.set("area", values.area);
+  fd.set("city", values.city);
+  fd.set("stateCode", values.stateCode);
+  fd.set("postalCode", values.postalCode);
   fd.set("description", values.description);
   fd.set("contactNote", values.contactNote);
   fd.set("mediaUrl", values.mediaUrl);

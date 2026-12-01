@@ -108,6 +108,9 @@ export function ListingForm(props: ListingFormProps) {
   const [autofillNote, setAutofillNote] = useState<string | null>(null);
   const [stockQuantity, setStockQuantity] = useState("");
   const [shippingFee, setShippingFee] = useState("");
+  const [city, setCity] = useState("");
+  const [stateCode, setStateCode] = useState("");
+  const [postalCode, setPostalCode] = useState("");
   const [saleMode, setSaleMode] = useState<"direct_checkout" | "contract_escrow">("direct_checkout");
   const [pendingGalleryPhotos, setPendingGalleryPhotos] = useState<
     { url: string; caption: string }[]
@@ -208,6 +211,9 @@ export function ListingForm(props: ListingFormProps) {
         fd.set("guaranteeCustomRemedy", guarantee.customRemedy);
         fd.set("guaranteeCustomDuration", guarantee.customDurationDays);
       }
+      if (city.trim()) fd.set("city", city.trim());
+      if (stateCode.trim()) fd.set("stateCode", stateCode.trim());
+      if (postalCode.trim()) fd.set("postalCode", postalCode.trim());
       applyAttribution(fd, attribution!);
       const created = await createListing(fd);
       createdId = created.ok ? created.id : undefined;
@@ -616,6 +622,46 @@ export function ListingForm(props: ListingFormProps) {
                 value={shippingFee}
                 onChange={(e) => setShippingFee(e.target.value)}
                 data-testid="listing-shipping-fee"
+              />
+            </label>
+          </div>
+
+          <div className="grid gap-2 pt-1 sm:grid-cols-3">
+            <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              <span>City (optional)</span>
+              <input
+                type="text"
+                maxLength={80}
+                className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm text-foreground"
+                placeholder="Columbus"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                data-testid="listing-city"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              <span>State (optional)</span>
+              <input
+                type="text"
+                maxLength={16}
+                className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm uppercase text-foreground"
+                placeholder="OH"
+                value={stateCode}
+                onChange={(e) => setStateCode(e.target.value)}
+                data-testid="listing-state"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              <span>ZIP / Postal (optional)</span>
+              <input
+                type="text"
+                maxLength={16}
+                inputMode="numeric"
+                className="min-h-10 rounded-xl border border-input bg-transparent px-3 py-2 text-sm text-foreground"
+                placeholder="43215"
+                value={postalCode}
+                onChange={(e) => setPostalCode(e.target.value)}
+                data-testid="listing-postal"
               />
             </label>
           </div>

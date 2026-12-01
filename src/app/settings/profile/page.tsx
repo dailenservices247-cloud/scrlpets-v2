@@ -10,11 +10,17 @@ export default async function ProfileSettingsPage() {
   const t = await getTranslations("profile");
   const user = (await getSessionUser())!; // middleware gates /settings
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("profiles")
-    .select("username,display_name,bio,avatar_url,cover_url")
-    .eq("id", user.id)
-    .single();
+  const [{ data }, { data: locRows }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("username,display_name,bio,avatar_url,cover_url")
+      .eq("id", user.id)
+      .single(),
+    supabase.rpc("my_profile_location"),
+  ]);
+  const loc = (Array.isArray(locRows) ? locRows[0] : null) as
+    | { city?: string | null; state_code?: string | null; postal_code?: string | null }
+    | null;
 
   return (
     <AppPage>
@@ -36,6 +42,9 @@ export default async function ProfileSettingsPage() {
               bio: data!.bio,
               avatarUrl: data!.avatar_url,
               coverUrl: data!.cover_url,
+              city: loc?.city ?? null,
+              stateCode: loc?.state_code ?? null,
+              postalCode: loc?.postal_code ?? null,
             }}
           />
           <UsernameForm current={data!.username as string} />

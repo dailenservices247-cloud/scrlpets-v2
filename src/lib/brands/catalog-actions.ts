@@ -86,23 +86,55 @@ export async function bulkImportCatalog(
     currency: "usd",
   }));
 
-  // Batch insert in chunks of 50
-  const CHUNK_SIZE = 50;
   let inserted = 0;
 
-  for (let i = 0; i < rowsToInsert.length; i += CHUNK_SIZE) {
-    const chunk = rowsToInsert.slice(i, i + CHUNK_SIZE);
-    const { error: insertError } = await supabase.from("listings").insert(chunk);
+  for (let i = 0; i < rowsToInsert.length; i++) {
+    const row = rowsToInsert[i]!;
+    let writeErr: { message: string } | null = null;
+    if (row.external_sku) {
+      const { data: existing } = await supabase
+        .from("listings")
+        .select("id")
+        .eq("brand_id", brandId)
+        .eq("external_sku", row.external_sku)
+        .is("deleted_at", null)
+        .maybeSingle();
+      if (existing) {
+        const { error: updErr } = await supabase
+          .from("listings")
+          .update({
+            title: row.title,
+            price_cents: row.price_cents,
+            category: row.category,
+            seller_source: row.seller_source,
+            merchant_name: row.merchant_name,
+            external_url: row.external_url,
+            media_url: row.media_url,
+            description: row.description,
+            sale_mode: row.sale_mode,
+            stock_quantity: row.stock_quantity,
+            shipping_fee_cents: row.shipping_fee_cents,
+          })
+          .eq("id", (existing as { id: string }).id);
+        writeErr = updErr;
+      } else {
+        const { error: insErr } = await supabase.from("listings").insert(row);
+        writeErr = insErr;
+      }
+    } else {
+      const { error: insErr } = await supabase.from("listings").insert(row);
+      writeErr = insErr;
+    }
 
-    if (insertError) {
+    if (writeErr) {
       return {
         ok: inserted > 0,
         importedCount: inserted,
-        errors: [...errors, { rowNumber: i + 1, field: "database", message: insertError.message }],
-        error: `Database error during bulk insert: ${insertError.message}`,
+        errors: [...errors, { rowNumber: i + 1, field: "database", message: writeErr.message }],
+        error: `Database error during bulk import: ${writeErr.message}`,
       };
     }
-    inserted += chunk.length;
+    inserted += 1;
   }
 
   revalidatePath("/brand-os");
@@ -286,61 +318,131 @@ export async function importShopifyStoreAction(input: {
   let variantCount = 0;
 
   for (const prod of parsed.products) {
-    const { data: insertedRow, error: insertError } = await supabase
-      .from("listings")
-      .insert({
-        seller_id: user.id,
-        brand_id: input.brandId,
-        posting_as_type: "brand",
-        about_type: "none",
-        title: prod.title,
-        price_cents: prod.priceCents,
-        category: prod.category,
-        listing_kind: "sale",
-        creature_id: null,
-        seller_source: "merchant",
-        merchant_name: prod.vendor ?? brandName,
-        external_sku: prod.sku,
-        external_url: prod.externalUrl,
-        media_url: prod.mediaUrl,
-        description: prod.description,
-        sale_mode: "direct_checkout",
-        stock_quantity: prod.stockQuantity,
-        shipping_fee_cents: 0,
-        deposit_bps: 0,
-        inspection_hours: 24,
-        availability: "available",
-        currency: "usd",
-      })
-      .select("id")
-      .single();
+    const basePayload = {
+      title: prod.title,
+      price_cents: prod.priceCents,
+      category: prod.category,
+      seller_source: "merchant",
+      merchant_name: prod.vendor ?? brandName,
+      external_sku: prod.sku,
+      external_url: prod.externalUrl,
+      media_url: prod.mediaUrl,
+      description: prod.description,
+      stock_quantity: prod.stockQuantity,
+    };
 
-    if (insertError || !insertedRow) {
+    let listingId: string | null = null;
+    let writeError: { message: string } | null = null;
+
+    if (prod.sku) {
+      const { data: existingRow } = await supabase
+        .from("listings")
+        .select("id")
+        .eq("brand_id", input.brandId)
+        .eq("external_sku", prod.sku)
+        .is("deleted_at", null)
+        .maybeSingle();
+
+      if (existingRow) {
+        listingId = (existingRow as { id: string }).id;
+        const { error: updErr } = await supabase
+          .from("listings")
+          .update(basePayload)
+          .eq("id", listingId);
+        writeError = updErr;
+      }
+    }
+
+    if (!listingId && !writeError) {
+      const { data: insertedRow, error: insertError } = await supabase
+        .from("listings")
+        .insert({
+          seller_id: user.id,
+          brand_id: input.brandId,
+          posting_as_type: "brand",
+          about_type: "none",
+          listing_kind: "sale",
+          creature_id: null,
+          sale_mode: "direct_checkout",
+          shipping_fee_cents: 0,
+          deposit_bps: 0,
+          inspection_hours: 24,
+          availability: "available",
+          currency: "usd",
+          ...basePayload,
+        })
+        .select("id")
+        .single();
+      writeError = insertError;
+      listingId = (insertedRow as { id: string } | null)?.id ?? null;
+    }
+
+    if (writeError || !listingId) {
       return {
         ok: importedCount > 0,
         importedCount,
         variantCount,
         skippedCount: parsed.skippedCount,
-        error: insertError?.message ?? "Failed inserting product row.",
+        error: writeError?.message ?? "Failed upserting product row.",
       };
     }
 
     importedCount++;
 
     if (prod.variants.length > 0) {
-      const variantRows = prod.variants.map((v, idx) => ({
-        listing_id: (insertedRow as { id: string }).id,
-        title: v.title.slice(0, 80),
-        sku: v.sku ? v.sku.slice(0, 64) : null,
-        option_values: { option: v.title },
-        price_cents: v.priceCents,
-        stock_quantity: v.stockQuantity,
-        sort_order: idx,
-        active: true,
-      }));
-      const { error: varErr } = await supabase.from("listing_variants").insert(variantRows);
-      if (!varErr) {
-        variantCount += variantRows.length;
+      const { data: existingVariants } = await supabase
+        .from("listing_variants")
+        .select("id, sku, title")
+        .eq("listing_id", listingId);
+      const existingList = (existingVariants ?? []) as { id: string; sku: string | null; title: string }[];
+      const matchedIds = new Set<string>();
+      const inserts: Array<Record<string, unknown>> = [];
+
+      for (let idx = 0; idx < prod.variants.length; idx++) {
+        const v = prod.variants[idx]!;
+        const vTitle = v.title.slice(0, 80);
+        const vSku = v.sku ? v.sku.slice(0, 64) : null;
+        const match =
+          existingList.find((ev) => vSku && ev.sku === vSku) ??
+          existingList.find((ev) => !matchedIds.has(ev.id) && ev.title === vTitle);
+
+        if (match) {
+          matchedIds.add(match.id);
+          const { error: varUpdErr } = await supabase
+            .from("listing_variants")
+            .update({
+              title: vTitle,
+              sku: vSku,
+              option_values: { option: v.title },
+              price_cents: v.priceCents,
+              stock_quantity: v.stockQuantity,
+              sort_order: idx,
+              active: true,
+            })
+            .eq("id", match.id);
+          if (!varUpdErr) variantCount++;
+        } else {
+          inserts.push({
+            listing_id: listingId,
+            title: vTitle,
+            sku: vSku,
+            option_values: { option: v.title },
+            price_cents: v.priceCents,
+            stock_quantity: v.stockQuantity,
+            sort_order: idx,
+            active: true,
+          });
+        }
+      }
+
+      if (inserts.length > 0) {
+        const { error: varInsErr } = await supabase.from("listing_variants").insert(inserts);
+        if (!varInsErr) variantCount += inserts.length;
+      }
+
+      const staleIds = existingList.filter((ev) => !matchedIds.has(ev.id)).map((ev) => ev.id);
+      if (staleIds.length > 0) {
+        await supabase.from("listing_variants").update({ active: false }).in("id", staleIds);
       }
     }
   }

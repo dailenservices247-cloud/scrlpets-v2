@@ -26,12 +26,11 @@ The full portfolio Brand House lives in private project docs. Do not copy privat
 | `border-subtle` | `#4a4b4d` | default border |
 | `border-strong` | `#5c5d5f` | emphasized border |
 
-## Typography (Updated 2026-10-28 — Unified Modern Sans)
+## Typography (Aligned with ADR 0004)
 
-- Primary Face: Inter (Modern Neo-Grotesque) — unified across identity, headlines, animal names, body reading, controls, and eyebrows.
-- Mono: Geist Mono — technical data and hashes only (UUIDs, transaction IDs, commit SHAs).
-- Identity & Display: Clean, powerful modern sans (bold/extrabold weights). Instrument Serif retired per founder decision (eliminated clashing letter shapes and awkward contrast).
-- Eyebrows: Inter semibold, uppercase, 11px, `letter-spacing: 0.06em`, `wine-text` (#e09aa4).
+- Primary Face: Geist Sans — unified across body copy, controls, and interface hierarchy.
+- Mono: Geist Mono — uppercase micro eyebrows (`11px`, `letter-spacing: 0.06em`) and technical identifiers (UUIDs, transaction IDs, commit SHAs).
+- Identity Display: Instrument Serif (`font-display`) — editorial titles, profile names, and creature identity headings.
 - Color Palette: 100% preserved (Wine primary, Spine verification reserve, Gold loyalty reserve, Shell dark surfaces).
 
 ## Accessibility Notes

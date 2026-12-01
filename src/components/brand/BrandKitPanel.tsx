@@ -170,6 +170,39 @@ export function BrandKitPanel({
               className="rounded-xl border border-input bg-transparent p-2 text-sm"
             />
           </label>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="font-medium">City</span>
+              <input
+                name="city"
+                maxLength={80}
+                defaultValue={kit.city ?? ""}
+                placeholder="Columbus"
+                className="min-h-11 rounded-xl border border-input bg-transparent px-3 text-sm"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="font-medium">State</span>
+              <input
+                name="stateCode"
+                maxLength={16}
+                defaultValue={kit.stateCode ?? ""}
+                placeholder="OH"
+                className="min-h-11 rounded-xl border border-input bg-transparent px-3 text-sm uppercase"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="font-medium">ZIP / Postal</span>
+              <input
+                name="postalCode"
+                maxLength={16}
+                inputMode="numeric"
+                defaultValue={kit.postalCode ?? ""}
+                placeholder="43215"
+                className="min-h-11 rounded-xl border border-input bg-transparent px-3 text-sm"
+              />
+            </label>
+          </div>
           <div className="flex flex-col gap-1 text-xs">
             <span className="font-medium">{t("specialtiesLabel")}</span>
             {specialties.length > 0 && (
@@ -274,7 +307,7 @@ export function BrandKitPanel({
             {uploadBusy ? t("uploading") : t("galleryUploadCta")}
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
               onChange={(e) => upload(e.target.files?.[0] ?? null)}
               disabled={uploadBusy}
               data-testid="gallery-upload-input"

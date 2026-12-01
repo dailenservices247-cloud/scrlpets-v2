@@ -20,12 +20,18 @@ export function ProfileEditForm({
     bio: string | null;
     avatarUrl?: string | null;
     coverUrl?: string | null;
+    city?: string | null;
+    stateCode?: string | null;
+    postalCode?: string | null;
   };
 }) {
   const t = useTranslations("profile");
   const router = useRouter();
   const [displayName, setDisplayName] = useState(initial.displayName ?? "");
   const [bio, setBio] = useState(initial.bio ?? "");
+  const [city, setCity] = useState(initial.city ?? "");
+  const [stateCode, setStateCode] = useState(initial.stateCode ?? "");
+  const [postalCode, setPostalCode] = useState(initial.postalCode ?? "");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,6 +47,9 @@ export function ProfileEditForm({
     const fd = new FormData();
     fd.set("displayName", displayName);
     fd.set("bio", bio);
+    fd.set("city", city);
+    fd.set("stateCode", stateCode);
+    fd.set("postalCode", postalCode);
     // ponytail: uploading replaces, and there is no "remove" — same ceiling the
     // avatar has had since slice 2. Add one control that clears both when
     // someone actually asks to take a picture back down.
@@ -164,6 +173,52 @@ export function ProfileEditForm({
             placeholder="Tell your pack about yourself, your breeding program, or your companion animals..."
             data-testid="edit-bio"
           />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground" htmlFor="profileCity">
+              City
+            </label>
+            <input
+              id="profileCity"
+              maxLength={80}
+              className="min-h-11 w-full rounded-xl border border-input bg-card/50 px-3 text-sm text-foreground"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="Columbus"
+              data-testid="edit-city"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground" htmlFor="profileState">
+              State
+            </label>
+            <input
+              id="profileState"
+              maxLength={16}
+              className="min-h-11 w-full rounded-xl border border-input bg-card/50 px-3 text-sm uppercase text-foreground"
+              value={stateCode}
+              onChange={(e) => setStateCode(e.target.value)}
+              placeholder="OH"
+              data-testid="edit-state"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground" htmlFor="profilePostal">
+              ZIP / Postal (private)
+            </label>
+            <input
+              id="profilePostal"
+              maxLength={16}
+              inputMode="numeric"
+              className="min-h-11 w-full rounded-xl border border-input bg-card/50 px-3 text-sm text-foreground"
+              value={postalCode}
+              onChange={(e) => setPostalCode(e.target.value)}
+              placeholder="43215"
+              data-testid="edit-postal"
+            />
+          </div>
         </div>
       </div>
 

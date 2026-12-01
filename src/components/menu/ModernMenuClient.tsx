@@ -24,6 +24,7 @@ import {
   Scale,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   ShoppingBag,
   Smartphone,
   Sparkles,
@@ -396,6 +397,22 @@ export function ModernMenuClient({
             >
               <Scale className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <span className="flex-1 text-ui font-medium">Community Guidelines</span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+            <Link
+              href="/dispute-policy"
+              className="flex min-h-11 items-center gap-3 rounded-xl px-2.5 py-2 transition hover:bg-muted/50"
+            >
+              <Scale className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="flex-1 text-ui font-medium">Dispute Policy</span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+            <Link
+              href="/security"
+              className="flex min-h-11 items-center gap-3 rounded-xl px-2.5 py-2 transition hover:bg-muted/50"
+            >
+              <ShieldCheck className="size-4 shrink-0 text-brand-link" aria-hidden />
+              <span className="flex-1 text-ui font-medium">Security Center</span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             </Link>
           </div>

@@ -133,6 +133,7 @@ export function parseShopifyProductsJson(
 
     const handle = typeof item.handle === "string" && item.handle.trim() ? item.handle.trim() : "";
     const externalUrl = handle ? `${storeOrigin}/products/${handle}` : storeOrigin;
+    const resolvedSku = lead.sku || (handle ? `shopify:${handle}` : null);
     const meaningfulVariants =
       parsedVariants.length === 1 && parsedVariants[0].title === "Default Title"
         ? []
@@ -150,7 +151,7 @@ export function parseShopifyProductsJson(
           ? item.vendor.trim().slice(0, 80)
           : null,
       priceCents: lead.priceCents,
-      sku: lead.sku,
+      sku: resolvedSku,
       stockQuantity: lead.stockQuantity,
       mediaUrl,
       externalUrl,

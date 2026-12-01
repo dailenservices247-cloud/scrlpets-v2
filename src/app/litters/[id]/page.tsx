@@ -47,7 +47,7 @@ export default async function LitterPublicPage({ params }: { params: Promise<{ i
     getLitterYoung(id),
     getLitterGrowthProfiles(id),
     user ? canManageLitterGrowth(id) : Promise.resolve(false),
-    user ? getOpenApplication(litter.ownerId, null) : Promise.resolve(null),
+    user ? getOpenApplication(litter.ownerId, null, litter.id) : Promise.resolve(null),
   ]);
 
   const expected = formatDate(litter.expectedDate);
@@ -132,6 +132,7 @@ export default async function LitterPublicPage({ params }: { params: Promise<{ i
         <ApplyPanel
           sellerId={litter.ownerId}
           listingId={null}
+          litterId={litter.id}
           viewerId={user?.id}
           viewerIsSeller={viewerIsSeller}
           hasOpenApplication={Boolean(openApplication)}

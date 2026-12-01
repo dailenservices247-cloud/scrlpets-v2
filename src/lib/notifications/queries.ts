@@ -14,7 +14,11 @@ export type NotificationKind =
   | "inquiry"
   | "pack_invite"
   | "pack_accepted"
-  | "saved_search_match";
+  | "saved_search_match"
+  | "message"
+  | "order_update"
+  | "service_booking"
+  | "application_update";
 
 export type NotificationItem = {
   id: string;
@@ -88,6 +92,10 @@ export function notificationHref(n: {
 }): string {
   if (n.targetKind === "post" && n.targetId) return `/post/${n.targetId}`;
   if (n.targetKind === "listing" && n.targetId) return `/listing/${n.targetId}`;
+  if (n.targetKind === "conversation" && n.targetId) return `/messages/${n.targetId}`;
+  if (n.targetKind === "order" && n.targetId) return `/orders/${n.targetId}`;
+  if (n.targetKind === "service_booking") return "/calendar";
+  if (n.targetKind === "litter" && n.targetId) return `/litters/${n.targetId}`;
   if (n.actorUsername) return `/u/${n.actorUsername}`;
   return "/";
 }

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Calendar, CheckCircle2, Clock, MessageSquare, XCircle } from "lucide-react";
+import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/shop/format";
 import {
@@ -414,6 +415,16 @@ export function BookingsManagerPanel({
                     )}
                   </div>
                 </div>
+                {role === "buyer" && b.status === "completed" && (
+                  <div className="mt-3 border-t border-border/40 pt-2.5">
+                    <ReviewForm
+                      serviceBookingId={b.id}
+                      subjectId={b.providerId}
+                      sellerUsername={b.providerUsername}
+                      listingTitle={b.serviceName}
+                    />
+                  </div>
+                )}
               </li>
             );
           })}

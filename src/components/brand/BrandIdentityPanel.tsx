@@ -75,7 +75,7 @@ export function BrandIdentityPanel({
             <span className="w-16 shrink-0 text-xs text-muted-foreground">Banner</span>
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
               disabled={busy !== null}
               onChange={(e) => upload("banner", e.target.files?.[0] ?? null)}
               data-testid="brand-banner-input"
@@ -86,7 +86,7 @@ export function BrandIdentityPanel({
             <span className="w-16 shrink-0 text-xs text-muted-foreground">Avatar</span>
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
               disabled={busy !== null}
               onChange={(e) => upload("avatar", e.target.files?.[0] ?? null)}
               data-testid="brand-avatar-input"

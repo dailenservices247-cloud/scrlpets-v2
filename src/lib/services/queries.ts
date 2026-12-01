@@ -145,6 +145,9 @@ export type MyService = {
   depositAmountCents: number | null;
   serviceTierRates: ServiceTierRate[];
   bookingNotice: string | null;
+  city: string | null;
+  stateCode: string | null;
+  postalCode: string | null;
 };
 
 /**
@@ -157,7 +160,7 @@ export async function listMyServices(userId: string): Promise<MyService[]> {
   const { data } = await supabase
     .from("services")
     .select(
-      "id,name,description,category,price_cents,area,contact_note,media_url,active,booking_enabled,deposit_required,deposit_amount_cents,service_tier_rates,booking_notice,brands(id,name)",
+      "id,name,description,category,price_cents,area,city,state_code,postal_code,contact_note,media_url,active,booking_enabled,deposit_required,deposit_amount_cents,service_tier_rates,booking_notice,brands(id,name)",
     )
     .eq("owner_id", userId)
     .order("created_at", { ascending: false });
@@ -169,6 +172,9 @@ export async function listMyServices(userId: string): Promise<MyService[]> {
       category: string | null;
       price_cents: number | null;
       area: string | null;
+      city?: string | null;
+      state_code?: string | null;
+      postal_code?: string | null;
       contact_note: string | null;
       media_url: string | null;
       active: boolean;
@@ -186,6 +192,9 @@ export async function listMyServices(userId: string): Promise<MyService[]> {
     category: r.category,
     priceCents: r.price_cents,
     area: r.area,
+    city: r.city ?? null,
+    stateCode: r.state_code ?? null,
+    postalCode: r.postal_code ?? null,
     contactNote: r.contact_note,
     mediaUrl: r.media_url,
     active: r.active,

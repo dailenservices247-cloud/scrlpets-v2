@@ -8,6 +8,10 @@ export type BuyerApplication = {
   sellerId: string;
   listingId: string | null;
   listingTitle: string | null;
+  litterId: string | null;
+  litterName: string | null;
+  preferredSex: string | null;
+  intendedPurpose: string | null;
   message: string | null;
   status: ApplicationStatus;
   createdAt: string;
@@ -22,20 +26,25 @@ type Row = {
   buyer_id: string;
   seller_id: string;
   listing_id: string | null;
+  litter_id: string | null;
+  preferred_sex: string | null;
+  intended_purpose: string | null;
   message: string | null;
   status: ApplicationStatus;
   created_at: string;
   buyer_confirmed_at: string | null;
   seller_confirmed_at: string | null;
   listings: { title: string } | null;
+  litters: { name: string } | null;
   buyer: { username: string } | null;
   seller: { username: string } | null;
 };
 
 const SELECT =
-  "id,buyer_id,seller_id,listing_id,message,status,created_at," +
+  "id,buyer_id,seller_id,listing_id,litter_id,preferred_sex,intended_purpose,message,status,created_at," +
   "buyer_confirmed_at,seller_confirmed_at," +
   "listings(title)," +
+  "litters(name)," +
   "buyer:profiles!buyer_applications_buyer_id_fkey(username)," +
   "seller:profiles!buyer_applications_seller_id_fkey(username)";
 
@@ -46,6 +55,10 @@ function toApplication(r: Row): BuyerApplication {
     sellerId: r.seller_id,
     listingId: r.listing_id,
     listingTitle: r.listings?.title ?? null,
+    litterId: r.litter_id ?? null,
+    litterName: r.litters?.name ?? null,
+    preferredSex: r.preferred_sex ?? null,
+    intendedPurpose: r.intended_purpose ?? null,
     message: r.message,
     status: r.status,
     createdAt: r.created_at,
@@ -75,6 +88,7 @@ export async function getMyApplications(): Promise<BuyerApplication[]> {
 export async function getOpenApplication(
   sellerId: string,
   listingId: string | null,
+  litterId?: string | null,
 ): Promise<BuyerApplication | null> {
   const supabase = await createClient();
   let query = supabase
@@ -82,7 +96,13 @@ export async function getOpenApplication(
     .select(SELECT)
     .eq("seller_id", sellerId)
     .eq("status", "submitted");
-  query = listingId ? query.eq("listing_id", listingId) : query.is("listing_id", null);
+  if (listingId) {
+    query = query.eq("listing_id", listingId);
+  } else if (litterId) {
+    query = query.is("listing_id", null).eq("litter_id", litterId);
+  } else {
+    query = query.is("listing_id", null).is("litter_id", null);
+  }
   const { data } = await query.maybeSingle();
   return data ? toApplication(data as unknown as Row) : null;
 }

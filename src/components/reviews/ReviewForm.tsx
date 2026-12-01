@@ -51,15 +51,20 @@ function ScoreRow({
  */
 export function ReviewForm({
   applicationId,
+  orderId,
+  serviceBookingId,
   subjectId,
   sellerUsername,
   listingTitle,
 }: {
-  applicationId: string;
+  applicationId?: string | null;
+  orderId?: string | null;
+  serviceBookingId?: string | null;
   subjectId: string;
   sellerUsername: string | null;
   listingTitle: string | null;
 }) {
+  const targetKey = applicationId ?? orderId ?? serviceBookingId ?? subjectId;
   const t = useTranslations("reviews");
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -79,14 +84,22 @@ export function ReviewForm({
     }
     setBusy(true);
     setError(null);
-    const result = await submitReview(applicationId, subjectId, {
-      rating,
-      accuracy,
-      communication,
-      health,
-      title,
-      body,
-    });
+    const result = await submitReview(
+      orderId
+        ? { orderId }
+        : serviceBookingId
+          ? { serviceBookingId }
+          : (applicationId ?? ""),
+      subjectId,
+      {
+        rating,
+        accuracy,
+        communication,
+        health,
+        title,
+        body,
+      },
+    );
     setBusy(false);
     if (!result.ok) {
       setError(result.error === "already_reviewed" ? t("alreadyReviewed") : result.error);
@@ -101,7 +114,7 @@ export function ReviewForm({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        data-testid={`review-open-${applicationId}`}
+        data-testid={`review-open-${targetKey}`}
         className="min-h-11 w-full rounded-xl border border-input px-4 text-sm font-medium"
       >
         {t("leaveReviewFor", { name: sellerUsername ?? "—" })}
